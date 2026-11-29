@@ -689,6 +689,16 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    let perf_mode = config.ui.performance_mode;
+    if perf_mode {
+        if let Err(e) = slint::BackendSelector::new()
+            .renderer_name("software".into())
+            .select()
+        {
+            eprintln!("Modo rendimiento: renderizador software no disponible: {e}");
+        }
+    }
+
     let ui = AppWindow::new()?;
     ui.set_is_windows(cfg!(target_os = "windows"));
     ui.set_app_version(format!("v{}", env!("CARGO_PKG_VERSION")).into());
@@ -701,6 +711,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     // Inicializar temas de la comunidad (~/.config/sane-rec/themes/) y aplicar tema activo
     sane_rec::init_default_themes();
     apply_theme_to_ui(&ui, &config);
+    ui.set_performance_mode(perf_mode);
+    ui.global::<Theme>().set_performance_mode(perf_mode);
     ui.set_output_path(
         config
             .storage
@@ -2472,6 +2484,33 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     {
         let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
+        ui.on_toggle_performance_mode(move |enabled| {
+            if let Some(ref eng) = engine_clone {
+                let mut cfg = eng.config();
+                cfg.ui.performance_mode = enabled;
+                let _ = cfg.save();
+                eng.update_config(cfg);
+            } else if let Ok(mut cfg) = Config::load() {
+                cfg.ui.performance_mode = enabled;
+                let _ = cfg.save();
+            }
+
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_performance_mode(enabled);
+                ui.global::<Theme>().set_performance_mode(enabled);
+                let msg = if enabled {
+                    "Modo rendimiento activado. Reinicia sane-rec para aplicarlo."
+                } else {
+                    "Modo rendimiento desactivado. Reinicia sane-rec para volver al modo normal."
+                };
+                show_toast(&ui, "bolt", msg);
+            }
+        });
+    }
+
+    {
+        let ui_weak = ui.as_weak();
+        let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_set_discord_target_mb(move |target_mb| {
             let mb = target_mb.max(1) as u32;
@@ -2558,7 +2597,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Inicia monitor de picos de audio en tiempo real para calibración visual (VU meter)
-    let audio_monitor = std::sync::Arc::new(sane_rec::AudioPeakMonitor::new(None, None));
+    let audio_monitor = if perf_mode {
+        None
+    } else {
+        Some(std::sync::Arc::new(sane_rec::AudioPeakMonitor::new(None, None)))
+    };
 
     // Temporizador Slint para actualizar métricas en vivo y medidores VU.
     // Solo redibuja picos de audio cuando el usuario está en la pestaña Audio (active_view == 2)
@@ -2569,6 +2612,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let epoch_counter = status_epoch.clone();
         let engine = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
+        let status_thread_interval_ms = if perf_mode { 1000 } else { 500 };
         std::thread::spawn(move || loop {
             let epoch = epoch_counter.load(std::sync::atomic::Ordering::SeqCst);
             let is_daemon = daemon_flag.load(std::sync::atomic::Ordering::SeqCst);
@@ -2589,7 +2633,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            std::thread::sleep(std::time::Duration::from_millis(status_thread_interval_ms));
         });
     }
 
@@ -2609,36 +2653,41 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(target_os = "windows")]
         let watchdog_busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let status_epoch = status_epoch.clone();
+        let timer_interval_ms = if perf_mode { 1000 } else { 250 };
+        let status_tick_mod = if perf_mode { 1 } else { 2 };
         timer.start(
             slint::TimerMode::Repeated,
-            std::time::Duration::from_millis(250),
+            std::time::Duration::from_millis(timer_interval_ms),
             move || {
                 let Some(ui) = ui_weak.upgrade() else {
                     return;
                 };
                 let window_visible = ui.window().is_visible();
+                let window_active = window_visible && !(perf_mode && ui.window().is_minimized());
 
                 // Solo actualiza niveles visuales VU si la pestaña de Audio (vista 2) está visible
-                if window_visible && ui.get_active_view() == 2 {
-                    let sys_peak = audio_mon_clone.system_peak();
-                    let mic_peak = audio_mon_clone.mic_peak();
-                    if (sys_peak - last_sys_peak).abs() > 0.008 {
-                        ui.set_system_volume_peak(sys_peak);
-                        last_sys_peak = sys_peak;
-                    }
-                    if (mic_peak - last_mic_peak).abs() > 0.008 {
-                        ui.set_mic_volume_peak(mic_peak);
-                        last_mic_peak = mic_peak;
+                if window_active && ui.get_active_view() == 2 {
+                    if let Some(ref audio_mon) = audio_mon_clone {
+                        let sys_peak = audio_mon.system_peak();
+                        let mic_peak = audio_mon.mic_peak();
+                        if (sys_peak - last_sys_peak).abs() > 0.008 {
+                            ui.set_system_volume_peak(sys_peak);
+                            last_sys_peak = sys_peak;
+                        }
+                        if (mic_peak - last_mic_peak).abs() > 0.008 {
+                            ui.set_mic_volume_peak(mic_peak);
+                            last_mic_peak = mic_peak;
+                        }
                     }
                 }
 
                 ticks += 1;
                 // Cada 500ms consulta el estado del motor y actualiza contadores
-                if ticks % 2 == 0 {
+                if ticks % status_tick_mod == 0 {
                     let epoch = status_epoch.load(std::sync::atomic::Ordering::SeqCst);
                     let status_opt = status_snapshot.lock().ok().and_then(|status| status.clone());
 
-                    if window_visible
+                    if window_active
                         && !replay_toggling.load(std::sync::atomic::Ordering::SeqCst)
                         && epoch == status_epoch.load(std::sync::atomic::Ordering::SeqCst)
                     {
@@ -2693,7 +2742,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                 }
-                if !window_visible { return; }
+                if !window_active { return; }
             },
         );
         timer

@@ -224,6 +224,8 @@ pub struct UiConfig {
     pub theme: String,
     #[serde(default)]
     pub custom_theme_name: Option<String>,
+    #[serde(default)]
+    pub performance_mode: bool,
 }
 
 fn default_ui_theme() -> String {
@@ -235,6 +237,7 @@ impl Default for UiConfig {
         Self {
             theme: default_ui_theme(),
             custom_theme_name: None,
+            performance_mode: false,
         }
     }
 }
