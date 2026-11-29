@@ -1,5 +1,9 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.4 - 2026-11-29
+- **Fixes Linux (`wf-recorder`):** Descarte automático del último segmento activo en `save_clip()` (con espera breve si solo existe 1 segmento) y `-avoid_negative_ts make_zero` en `-sseof`, eliminando clips rotos con NAL H.264 corruptos y DTS no monotónicos. Fallback automático a `Sane Safe` en grabación continua si VA-API falla en monitores rotados (`Transform: 90`).
+- **Modo Rendimiento (Experimental):** Nuevo submodo opt-in en Ajustes (requiere reiniciar) con renderizado por software en Slint (`BackendSelector`), omisión de `AudioPeakMonitor` en reposo, `Timer` a 1 Hz y frontend Minimal dedicado (paleta plana oscura de alto contraste, radios `2px`, rail compacto y sin sombras). Modo Default 100% intacto.
+
 ## v0.8.3 - 2026-11-27
 - Windows DXGI watchdog: raised video stall threshold from 4s to 10s and required 3 stalls in 60s (instead of 2) before falling back to `gdigrab`, preventing premature 40 FPS lock on Alt-Tab/loading screens.
 - UI idle GPU temperature: throttled Slint UI timer from 50ms (20 Hz) to 250ms (4 Hz) to avoid waking the GPU unnecessarily.
