@@ -110,6 +110,7 @@ export component AppWindow inherits Window {
     callback trigger-update();
     callback toggle-dual-clip(bool);
     callback toggle-benchmark-mode(bool);
+    callback toggle-performance-mode(bool);
     callback set-discord-target-mb(int);
     callback compress-clip-for-discord(string);
     callback change-output-dir(string);
@@ -141,7 +142,12 @@ export component AppWindow inherits Window {
     in-out property <string> selected-format: "mp4";
     in-out property <bool> dual-clip: false;
     in-out property <bool> benchmark-mode: false;
+    in-out property <bool> performance-mode: false;
     in-out property <int> discord-target-mb: 10;
+
+    changed performance-mode => {
+        Theme.performance-mode = root.performance-mode;
+    }
 
     // Auto-actualizador
     in-out property <string> app-version: "v0.8.3";
@@ -239,7 +245,7 @@ export component AppWindow inherits Window {
         height: parent.height;
         app-version: root.app-version;
         active-view <=> root.active-view;
-        compact: root.width < 820px;
+        compact: root.width < 820px || Theme.performance-mode;
         backend-title: root.backend-title;
         backend-subtitle: root.backend-subtitle;
     }
@@ -1564,10 +1570,16 @@ export component AppWindow inherits Window {
                                         }
                                     }
 
-                                    M3VuMeter {
+                                    if !root.performance-mode: M3VuMeter {
                                         peak-level: root.system-volume-peak;
                                         active: root.audio-system;
                                         label: "Nivel";
+                                    }
+                                    if root.performance-mode: Text {
+                                        text: "Medidor VU desactivado en Modo rendimiento";
+                                        font-size: Theme.font-body-small;
+                                        color: Theme.on-surface-variant;
+                                        vertical-alignment: center;
                                     }
                                 }
 
@@ -1622,10 +1634,16 @@ export component AppWindow inherits Window {
                                         }
                                     }
 
-                                    M3VuMeter {
+                                    if !root.performance-mode: M3VuMeter {
                                         peak-level: root.mic-volume-peak;
                                         active: root.audio-mic && root.audio-mic-source != "Desactivado";
                                         label: "Nivel";
+                                    }
+                                    if root.performance-mode: Text {
+                                        text: "Medidor VU desactivado en Modo rendimiento";
+                                        font-size: Theme.font-body-small;
+                                        color: Theme.on-surface-variant;
+                                        vertical-alignment: center;
                                     }
                                 }
                             }
@@ -2810,6 +2828,7 @@ export component AppWindow inherits Window {
                                                 }
                                             }
                                         }
+
                                     }
                                 }
 
@@ -2842,6 +2861,41 @@ export component AppWindow inherits Window {
                                             checked <=> root.benchmark-mode;
                                             toggled(state) => {
                                                 root.toggle-benchmark-mode(state);
+                                            }
+                                        }
+                                    }
+
+                                    // Modo rendimiento
+                                    VerticalLayout {
+                                        spacing: 12px;
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+
+                                            VerticalLayout {
+                                                spacing: 2px;
+
+                                                Text {
+                                                    text: "Modo rendimiento (Experimental)";
+                                                    font-size: Theme.font-title-small;
+                                                    font-weight: 600;
+                                                    color: Theme.on-surface;
+                                                }
+
+                                                Text {
+                                                    text: "Interfaz minimalista por CPU (0% GPU en UI), sin medidor VU y refresco a 1 Hz. Ideal con perfil Sane Safe. Requiere reiniciar sane-rec.";
+                                                    font-size: Theme.font-body-small;
+                                                    color: Theme.on-surface-variant;
+                                                }
+                                            }
+
+                                            M3Switch {
+                                                y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                                                checked <=> root.performance-mode;
+                                                toggled(state) => {
+                                                    Theme.performance-mode = state;
+                                                    root.toggle-performance-mode(state);
+                                                }
                                             }
                                         }
                                     }

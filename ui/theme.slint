@@ -2,6 +2,8 @@
 // Google Pixel UI - Android 15/16 Material You Expressive Dark Theme
 
 export global Theme {
+    in-out property <bool> performance-mode: false;
+
     // Selector de tema activo
     in-out property <string> active-theme: "dark";
     out property <bool> is-minecraft: root.active-theme == "minecraft";
@@ -18,6 +20,7 @@ export global Theme {
 
     // Superficies (Elevación tonal reactiva)
     out property <color> surface:
+        root.performance-mode ? #0E0E10 :
         root.active-theme == "light" ? #FEF7FF :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #1E1E1F :
@@ -26,6 +29,7 @@ export global Theme {
         #141218;
 
     out property <color> surface-dim:
+        root.performance-mode ? #0B0B0D :
         root.active-theme == "light" ? #DED8E1 :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #181819 :
@@ -34,6 +38,7 @@ export global Theme {
         #141218;
 
     out property <color> surface-container-lowest:
+        root.performance-mode ? #09090B :
         root.active-theme == "light" ? #FFFFFF :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #141415 :
@@ -42,6 +47,7 @@ export global Theme {
         #0F0D13;
 
     out property <color> surface-container-low:
+        root.performance-mode ? #141418 :
         root.active-theme == "light" ? #F7F2FA :
         root.active-theme == "oled" ? #050507 :
         root.active-theme == "minecraft" ? #262728 :
@@ -50,6 +56,7 @@ export global Theme {
         #1D1B20;
 
     out property <color> surface-container:
+        root.performance-mode ? #18181D :
         root.active-theme == "light" ? #F3EDF7 :
         root.active-theme == "oled" ? #0A0A0E :
         root.active-theme == "minecraft" ? #313233 :
@@ -58,6 +65,7 @@ export global Theme {
         #211F26;
 
     out property <color> surface-container-high:
+        root.performance-mode ? #222228 :
         root.active-theme == "light" ? #ECE6F0 :
         root.active-theme == "oled" ? #121218 :
         root.active-theme == "minecraft" ? #3C3D3E :
@@ -66,6 +74,7 @@ export global Theme {
         #2B2930;
 
     out property <color> surface-container-highest:
+        root.performance-mode ? #2C2C34 :
         root.active-theme == "light" ? #E6E0E9 :
         root.active-theme == "oled" ? #1A1A22 :
         root.active-theme == "minecraft" ? #48494A :
@@ -75,6 +84,7 @@ export global Theme {
 
     // Primarios
     out property <color> primary:
+        root.performance-mode ? #9FB4D9 :
         root.active-theme == "light" ? #6750A4 :
         root.active-theme == "oled" ? #D0BCFF :
         root.active-theme == "minecraft" ? #55FF55 :
@@ -83,6 +93,7 @@ export global Theme {
         #D0BCFF;
 
     out property <color> on-primary:
+        root.performance-mode ? #0D131F :
         root.active-theme == "light" ? #FFFFFF :
         root.active-theme == "oled" ? #1E0E4A :
         root.active-theme == "minecraft" ? #0B2E0B :
@@ -91,6 +102,7 @@ export global Theme {
         #381E72;
 
     out property <color> primary-container:
+        root.performance-mode ? #243044 :
         root.active-theme == "light" ? #EADDFF :
         root.active-theme == "oled" ? #381E72 :
         root.active-theme == "minecraft" ? #2D6E1E :
@@ -99,6 +111,7 @@ export global Theme {
         #4F378B;
 
     out property <color> on-primary-container:
+        root.performance-mode ? #E4ECF8 :
         root.active-theme == "light" ? #21005D :
         root.active-theme == "oled" ? #EADDFF :
         root.active-theme == "minecraft" ? #D6FFD6 :
@@ -153,6 +166,7 @@ export global Theme {
 
     // Textos y Bordes
     out property <color> on-surface:
+        root.performance-mode ? #E8E8EC :
         root.active-theme == "light" ? #1D1B20 :
         root.active-theme == "oled" ? #FFFFFF :
         root.active-theme == "minecraft" ? #FFFFFF :
@@ -169,6 +183,7 @@ export global Theme {
         #CAC4D0;
 
     out property <color> outline:
+        root.performance-mode ? #6E6E78 :
         root.active-theme == "light" ? #79747E :
         root.active-theme == "oled" ? #524E5A :
         root.active-theme == "minecraft" ? #8B8B8B :
@@ -186,36 +201,42 @@ export global Theme {
 
     // Radios de esquina (M3 Expressive)
     out property <length> radius-xs:
+        root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (8px * root.custom-radius-scale) :
         8px;
 
     out property <length> radius-sm:
+        root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (12px * root.custom-radius-scale) :
         12px;
 
     out property <length> radius-md:
+        root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (16px * root.custom-radius-scale) :
         16px;
 
     out property <length> radius-lg:
+        root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (20px * root.custom-radius-scale) :
         20px;
 
     out property <length> radius-xl:
+        root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (28px * root.custom-radius-scale) :
         28px;
 
     out property <length> radius-full:
+        root.performance-mode ? 4px :
         root.is-minecraft ? 0px :
         (root.is-fortnite ? 4px : 999px);
 

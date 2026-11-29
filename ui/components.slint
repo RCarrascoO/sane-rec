@@ -1426,7 +1426,7 @@ export component M3NavigationRail inherits Rectangle {
                     spacing: 1px;
 
                     Text {
-                        text: root.backend-title;
+                        text: Theme.performance-mode ? "Modo rendimiento • CPU UI" : root.backend-title;
                         font-size: Theme.font-label-small;
                         font-weight: 700;
                         color: Theme.is-minecraft || Theme.is-fortnite ? #FFFFFF : Theme.on-surface;
@@ -1454,7 +1454,18 @@ export component M3NavigationRail inherits Rectangle {
                 border-width: Theme.is-minecraft ? 2px : (Theme.is-fortnite ? 2px : 0px);
                 border-color: Theme.is-minecraft ? #000000 : (Theme.is-fortnite ? #00D2FF : Colors.transparent);
 
-                Rectangle {
+                if Theme.performance-mode: Text {
+                    text: "PERF";
+                    font-size: Theme.font-label-small;
+                    font-weight: 700;
+                    color: Theme.primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: 100%;
+                    height: 100%;
+                }
+
+                if !Theme.performance-mode: Rectangle {
                     width: 8px;
                     height: 8px;
                     border-radius: Theme.is-minecraft ? 0px : (Theme.is-fortnite ? 2px : 4px);
@@ -2246,7 +2257,7 @@ export component M3Slider inherits Rectangle {
         border-color: Theme.is-minecraft ? #000000 : (Theme.is-fortnite ? #FFFFFF : Colors.transparent);
         background: Theme.is-fortnite ? (root.enabled ? #F7E600 : #F7E60066) : (root.enabled ? Theme.primary : Theme.outline);
         drop-shadow-color: Colors.black.with-alpha(0.35);
-        drop-shadow-blur: 4px;
+        drop-shadow-blur: Theme.performance-mode ? 0px : 4px;
         drop-shadow-offset-y: 1px;
 
         animate x { duration: 50ms; }
@@ -2290,7 +2301,7 @@ export component M3Toast inherits Rectangle {
     background: Theme.surface-container-highest;
     border-width: 0px;
     drop-shadow-color: Colors.black.with-alpha(0.45);
-    drop-shadow-blur: 16px;
+    drop-shadow-blur: Theme.performance-mode ? 0px : 16px;
     drop-shadow-offset-y: 4px;
     opacity: root.is-visible ? 1.0 : 0.0;
     y: root.is-visible ? 16px : -60px;
