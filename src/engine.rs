@@ -12,6 +12,12 @@ use crate::profiles::EncoderProfile;
 
 pub const DEFAULT_SEGMENT_DURATION_SECS: u32 = 1;
 
+fn drop_active_trailing_segment(segments: &mut Vec<PathBuf>) {
+    if segments.len() > 1 {
+        segments.pop();
+    }
+}
+
 /// Retorna la ruta por defecto al buffer circular en memoria RAM: `/dev/shm/sane-rec-<UID>/` en Linux o directorio temp en Windows.
 pub fn default_buffer_dir() -> PathBuf {
     #[cfg(target_os = "linux")]
@@ -1293,11 +1299,6 @@ impl ReplayEngine {
             .parse::<EncoderProfile>()
             .unwrap_or(EncoderProfile::SaneSafe);
 
-        let is_hardware = matches!(
-            active_profile,
-            EncoderProfile::AmdHardware | EncoderProfile::NvidiaHardware
-        );
-
         let mut cmd = self.build_continuous_command(&config, &output_path);
         let mut child = match cmd.spawn() {
             Ok(c) => c,
@@ -1322,7 +1323,7 @@ impl ReplayEngine {
             crate::crash_handler::log_engine_failure("Inicio de Grabación Continua", code);
             let _ = std::fs::remove_file(&output_path);
 
-            if is_hardware {
+            if active_profile != EncoderProfile::SaneSafe {
                 let _ = notify_rust::Notification::new()
                     .appname("sane-rec")
                     .summary("Aviso: Hardware encoder no soportado en esta GPU; usando Sane Safe (CPU)")
@@ -1789,6 +1790,18 @@ impl ReplayEngine {
         if segments.is_empty() {
             return Err(EngineError::NoSegments);
         }
+        if segments.len() == 1 {
+            for _ in 0..2 {
+                std::thread::sleep(Duration::from_millis(550));
+                segments = self.scan_segments()?;
+                if segments.len() > 1 {
+                    break;
+                }
+            }
+        }
+        if segments.is_empty() {
+            return Err(EngineError::NoSegments);
+        }
 
         // Orden cronológico por tiempo de modificación
         segments.sort_by(|a, b| {
@@ -1882,6 +1895,7 @@ impl ReplayEngine {
         };
 
         let mut selected_segments = segments.clone();
+        drop_active_trailing_segment(&mut selected_segments);
         let concat_res = match run_concat(&selected_segments) {
             Ok(()) => Ok(()),
             Err(err_msg) => {
@@ -1921,7 +1935,14 @@ impl ReplayEngine {
         let trim_res = new_hidden_command(resolve_binary("ffmpeg"))
             .args(["-y", "-sseof", &trim_arg, "-i"])
             .arg(&staging_file)
-            .args(["-c", "copy", "-movflags", "+faststart"])
+            .args([
+                "-c",
+                "copy",
+                "-avoid_negative_ts",
+                "make_zero",
+                "-movflags",
+                "+faststart",
+            ])
             .arg(&output_path)
             .output();
 
@@ -3859,6 +3880,24 @@ pub fn play_feedback_sound(_sound_name: &str) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_drop_active_trailing_segment() {
+        let mut one = vec![PathBuf::from("seg-1.ts")];
+        drop_active_trailing_segment(&mut one);
+        assert_eq!(one.len(), 1);
+
+        let mut several = vec![
+            PathBuf::from("seg-1.ts"),
+            PathBuf::from("seg-2.ts"),
+            PathBuf::from("seg-3.ts"),
+        ];
+        drop_active_trailing_segment(&mut several);
+        assert_eq!(
+            several,
+            vec![PathBuf::from("seg-1.ts"), PathBuf::from("seg-2.ts")]
+        );
+    }
 
     fn ts_pkt(pusi: bool, pid: u16) -> Vec<u8> {
         let mut p = vec![0u8; 188];
