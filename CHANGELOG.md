@@ -1,5 +1,10 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.6 - 2026-11-29
+- **Compatibilidad FFmpeg 9.x en Windows (`src/engine.rs`):** Eliminado `-thread_queue_size` en los inputs de video (`ddagrab`/`gdigrab`) y audio (`s16le` TCP), opción eliminada como parámetro de entrada en FFmpeg 9.x que impedía iniciar grabaciones y replays en instalaciones nuevas.
+- **Fix Reproductor Nativo (`src/player.rs`):** Solucionado congelamiento al pausar/reanudar y al mover la barra de progreso (seek): eliminación de deadlock por drenaje de pipes, `seek` serializado con cancelación limpia de generación, pausa real sin desfase audio/video y reset seguro de `frame_in_flight`.
+- **Optimización UI en reposo (`src/main.rs`):** Dirty-check en el timer de estado de la interfaz para evitar repintados redundantes de `ram_usage`, `buffer_status` y `recording_time` cuando no hay cambios.
+
 ## v0.8.5 - 2026-11-29
 - **Reproductor Nativo Embebido (Experimental):** Nuevo visor integrado en la app (`src/player.rs`) impulsado por `ffmpeg` + `cpal` → `SharedPixelBuffer` (sin dependencias C nuevas, 100% compatible con Linux, Windows, Modo Default y Modo Rendimiento). Incluye Play/Pausa, barra de progreso con seek, control de volumen/silencio en tiempo real, botón **Abrir externo** y cierre limpio sin procesos zombis.
 

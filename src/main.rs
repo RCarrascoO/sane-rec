@@ -1383,13 +1383,14 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
             let ui_weak_frame = ui_weak.clone();
             let frame_in_flight_for_frame = frame_in_flight_clone.clone();
+            frame_in_flight_for_frame.store(false, std::sync::atomic::Ordering::Release);
             let on_frame = move |frame: sane_rec::PlayerFrame| {
                 if frame_in_flight_for_frame.swap(true, std::sync::atomic::Ordering::AcqRel) {
                     return;
                 }
                 let ui_weak_for_frame = ui_weak_frame.clone();
                 let frame_flight = frame_in_flight_for_frame.clone();
-                let _ = slint::invoke_from_event_loop(move || {
+                if slint::invoke_from_event_loop(move || {
                     if let Some(ui) = ui_weak_for_frame.upgrade() {
                         if frame.rgb_data.len()
                             == (frame.width as usize * frame.height as usize * 3)
@@ -1403,7 +1404,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                     frame_flight.store(false, std::sync::atomic::Ordering::Release);
-                });
+                })
+                .is_err()
+                {
+                    frame_in_flight_for_frame.store(false, std::sync::atomic::Ordering::Release);
+                }
             };
 
             let ui_weak_state = ui_weak.clone();
@@ -2801,6 +2806,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let mut ticks: u32 = 0;
         let mut last_sys_peak: f32 = -1.0;
         let mut last_mic_peak: f32 = -1.0;
+        let mut last_is_running: Option<bool> = None;
+        let mut last_is_recording: Option<bool> = None;
+        let mut last_max_memory_mb: Option<i32> = None;
+        let mut last_ram_usage = String::new();
+        let mut last_buffer_status = String::new();
+        let mut last_recording_time = String::new();
         #[cfg(target_os = "windows")]
         let watchdog_busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let status_epoch = status_epoch.clone();
@@ -2843,10 +2854,24 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                         && epoch == status_epoch.load(std::sync::atomic::Ordering::SeqCst)
                     {
                         if let Some(status) = status_opt {
-                        ui.set_is_running(status.is_running);
-                        ui.set_is_recording(status.is_recording);
-                        ui.set_max_memory_mb(status.max_memory_mb as i32);
-                        ui.set_ram_usage(format!("~{:.1} MB", status.ram_usage_mb).into());
+                        if last_is_running != Some(status.is_running) {
+                            last_is_running = Some(status.is_running);
+                            ui.set_is_running(status.is_running);
+                        }
+                        if last_is_recording != Some(status.is_recording) {
+                            last_is_recording = Some(status.is_recording);
+                            ui.set_is_recording(status.is_recording);
+                        }
+                        let max_memory_mb = status.max_memory_mb as i32;
+                        if last_max_memory_mb != Some(max_memory_mb) {
+                            last_max_memory_mb = Some(max_memory_mb);
+                            ui.set_max_memory_mb(max_memory_mb);
+                        }
+                        let ram_usage = format!("~{:.1} MB", status.ram_usage_mb);
+                        if last_ram_usage != ram_usage {
+                            ui.set_ram_usage(ram_usage.as_str().into());
+                            last_ram_usage = ram_usage;
+                        }
                         let buf_text = if status.is_running {
                             format!(
                                 "Búfer Activo ({}s / {}s)",
@@ -2855,19 +2880,25 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                         } else {
                             "Detenido".to_string()
                         };
-                        ui.set_buffer_status(buf_text.into());
+                        if last_buffer_status != buf_text {
+                            ui.set_buffer_status(buf_text.as_str().into());
+                            last_buffer_status = buf_text;
+                        }
 
                         // Actualización dinámica del contador de tiempo de grabación continua
-                        if status.is_recording {
+                        let time_str = if status.is_recording {
                             let s = status.recording_elapsed_secs;
-                            let time_str = if s >= 3600 {
+                            if s >= 3600 {
                                 format!("{:02}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
                             } else {
                                 format!("{:02}:{:02}", s / 60, s % 60)
-                            };
-                            ui.set_recording_time(time_str.into());
+                            }
                         } else {
-                            ui.set_recording_time("00:00".into());
+                            "00:00".to_string()
+                        };
+                        if last_recording_time != time_str {
+                            ui.set_recording_time(time_str.as_str().into());
+                            last_recording_time = time_str;
                         }
                     }
                     }

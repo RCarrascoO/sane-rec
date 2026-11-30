@@ -3068,8 +3068,6 @@ pub fn apply_windows_input_args(
         "0",
         "-fflags",
         "+nobuffer+flush_packets",
-        "-thread_queue_size",
-        "2048",
     ]);
 
     let actual_backend = if target.starts_with("title=") || target.starts_with("window:") {
@@ -3230,8 +3228,6 @@ pub fn apply_windows_input_args(
     if let Some(port) = audio_port {
         let tcp_url = format!("tcp://127.0.0.1:{}", port);
         cmd.args([
-            "-thread_queue_size",
-            "1024",
             "-fflags",
             "+nobuffer",
             "-f",
