@@ -1483,7 +1483,7 @@ impl ReplayEngine {
 
         let build_cont_cmd = |cfg: &Config, port: Option<u16>, out: &Path, backend: WindowsCaptureBackend| -> (Command, WindowsCaptureBackend) {
             let mut cmd = new_hidden_command(resolve_binary("ffmpeg"));
-            cmd.args(["-y", "-stats_period", "5"]);
+            cmd.args(["-y", "-stdin", "-stats_period", "5"]);
 
             let actual_backend = apply_windows_input_args(&mut cmd, cfg, port, backend);
             apply_windows_profile_args(&mut cmd, cfg, port.is_some(), actual_backend);
@@ -1493,7 +1493,13 @@ impl ReplayEngine {
                 if is_hevc {
                     cmd.args(["-tag:v", "hvc1"]);
                 }
-                cmd.args(["-movflags", "+faststart"]);
+                let gop_str = (cfg.video.fps.max(15) * 2).to_string();
+                cmd.args([
+                    "-g",
+                    &gop_str,
+                    "-movflags",
+                    "+frag_keyframe+empty_moov+default_base_moof",
+                ]);
             }
             cmd.arg(out);
 
@@ -1674,14 +1680,15 @@ impl ReplayEngine {
             .unwrap_or_else(|| PathBuf::from("recording.mp4"));
         let elapsed = self.continuous_start_time.lock().unwrap().take().map(|t| t.elapsed());
 
-        if let Some(mut stdin) = child.stdin.take() {
+        let mut stdin_guard = child.stdin.take();
+        if let Some(ref mut stdin) = stdin_guard {
             use std::io::Write;
             let _ = stdin.write_all(b"q\n");
             let _ = stdin.flush();
         }
 
         let mut exited = false;
-        for _ in 0..30 {
+        for _ in 0..50 {
             match child.try_wait() {
                 Ok(Some(_)) => {
                     exited = true;
@@ -1690,6 +1697,7 @@ impl ReplayEngine {
                 _ => std::thread::sleep(Duration::from_millis(100)),
             }
         }
+        drop(stdin_guard);
         if !exited {
             let _ = child.kill();
             let _ = child.wait();

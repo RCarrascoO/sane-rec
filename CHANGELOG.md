@@ -1,5 +1,8 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.7 - 2026-11-30
+- **Fix MP4 corrupto (`moov atom not found`) en Grabación Continua Windows (`src/engine.rs`):** Habilitado MP4 fragmentado anti-corrupción (`-movflags +frag_keyframe+empty_moov+default_base_moof` con GOP de 2 s) y cierre limpio real en FFmpeg 9.x (`-stdin` explícito manteniendo el pipe abierto mientras finaliza hasta 5 s), evitando que `child.kill()` trunque el átomo `moov` al detener grabaciones.
+
 ## v0.8.6 - 2026-11-29
 - **Compatibilidad FFmpeg 9.x en Windows (`src/engine.rs`):** Eliminado `-thread_queue_size` en los inputs de video (`ddagrab`/`gdigrab`) y audio (`s16le` TCP), opción eliminada como parámetro de entrada en FFmpeg 9.x que impedía iniciar grabaciones y replays en instalaciones nuevas.
 - **Fix Reproductor Nativo (`src/player.rs`):** Solucionado congelamiento al pausar/reanudar y al mover la barra de progreso (seek): eliminación de deadlock por drenaje de pipes, `seek` serializado con cancelación limpia de generación, pausa real sin desfase audio/video y reset seguro de `frame_in_flight`.
