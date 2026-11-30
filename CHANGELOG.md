@@ -1,5 +1,8 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.8 - 2026-11-30
+- **Marca de agua de apoyo opcional (`sane-rec`):** Nueva opción 100% opt-in (`Desactivada` por defecto) en Ajustes (`Desactivada` · `Solo Discord` · `Todos los clips` en Windows). Estampa un logo sutil y proporcional (`assets/watermark.png`, sin caja, sombra suave) en la esquina inferior derecha sin afectar `VA-API` ni duplicar marcas en clips de Discord.
+
 ## v0.8.7 - 2026-11-30
 - **Fix MP4 corrupto (`moov atom not found`) en Grabación Continua Windows (`src/engine.rs`):** Habilitado MP4 fragmentado anti-corrupción (`-movflags +frag_keyframe+empty_moov+default_base_moof` con GOP de 2 s) y cierre limpio real en FFmpeg 9.x (`-stdin` explícito manteniendo el pipe abierto mientras finaliza hasta 5 s), evitando que `child.kill()` trunque el átomo `moov` al detener grabaciones.
 
