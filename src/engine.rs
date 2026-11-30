@@ -3249,6 +3249,12 @@ pub fn apply_windows_input_args(
         ]);
     }
 
+    if config.video.watermark_mode == "all" {
+        if let Some(wm_path) = crate::config::ensure_watermark_asset() {
+            cmd.arg("-i").arg(wm_path);
+        }
+    }
+
     actual_backend
 }
 
@@ -3324,7 +3330,22 @@ pub fn apply_windows_profile_args(
         scale_filter
     };
     let fps_str = config.video.fps.to_string();
-    cmd.args(["-vf", &full_filter, "-r", &fps_str, "-fps_mode", "cfr"]);
+    let wm_input_idx = if config.video.watermark_mode == "all"
+        && crate::config::ensure_watermark_asset().is_some()
+    {
+        Some(if has_audio { 2 } else { 1 })
+    } else {
+        None
+    };
+    if let Some(wm_idx) = wm_input_idx {
+        cmd.arg("-filter_complex").arg(format!(
+            "[0:v]{}[base];[{}:v][base]scale2ref=w=oh*mdar:h=ih*0.045[wm][base];[base][wm]overlay=W-w-18:H-h-18[vout]",
+            full_filter, wm_idx
+        ));
+        cmd.args(["-r", &fps_str, "-fps_mode", "cfr"]);
+    } else {
+        cmd.args(["-vf", &full_filter, "-r", &fps_str, "-fps_mode", "cfr"]);
+    }
 
     let cpu_threads = std::thread::available_parallelism()
         .map(|n| n.get().clamp(4, 8))
@@ -3590,6 +3611,7 @@ pub fn apply_windows_profile_args(
         }
     }
 
+    let video_map = if wm_input_idx.is_some() { "[vout]" } else { "0:v:0" };
     if has_audio {
         cmd.args([
             "-c:a",
@@ -3603,14 +3625,14 @@ pub fn apply_windows_profile_args(
             "-af",
             "aresample=async=1000",
             "-map",
-            "0:v:0",
+            video_map,
             "-map",
             "1:a:0",
         ]);
     } else {
         cmd.args([
             "-an",
-            "-map", "0:v:0",
+            "-map", video_map,
         ]);
     }
 }
@@ -4368,6 +4390,25 @@ mod tests {
         let gdi_vf_idx = gdi_args.iter().position(|a| a == "-vf").expect("should have -vf");
         assert!(!gdi_args[gdi_vf_idx + 1].contains("hwdownload"));
         assert_eq!(gdi_args[gdi_vf_idx + 1], "scale=1920:1080,setsar=1/1");
+    }
+
+    #[test]
+    fn test_windows_watermark_filter_complex_only_when_all() {
+        let mut on = Config::default();
+        on.video.watermark_mode = "all".to_string();
+        let mut on_cmd = Command::new("ffmpeg");
+        apply_windows_profile_args(&mut on_cmd, &on, false, WindowsCaptureBackend::GdiGrab);
+        let on_args = win_args(&on_cmd);
+        assert!(on_args.contains(&"-filter_complex".to_string()));
+        assert!(on_args.windows(2).any(|w| w[0] == "-map" && w[1] == "[vout]"));
+
+        let mut off = Config::default();
+        off.video.watermark_mode = "off".to_string();
+        let mut off_cmd = Command::new("ffmpeg");
+        apply_windows_profile_args(&mut off_cmd, &off, false, WindowsCaptureBackend::GdiGrab);
+        let off_args = win_args(&off_cmd);
+        assert!(off_args.contains(&"-vf".to_string()));
+        assert!(off_args.windows(2).any(|w| w[0] == "-map" && w[1] == "0:v:0"));
     }
 
     fn win_args(cmd: &Command) -> Vec<String> {

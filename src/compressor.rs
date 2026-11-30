@@ -125,6 +125,13 @@ pub fn compress_to_target_size(
     let b_v = format!("{}k", video_kbps);
     let b_a = format!("{}k", audio_kbps);
 
+    let wm_mode = crate::config::Config::load().map(|c| c.video.watermark_mode).unwrap_or_else(|_| "off".to_string());
+    let watermark_path = if wm_mode == "discord" || (wm_mode == "all" && cfg!(not(target_os = "windows"))) {
+        crate::config::ensure_watermark_asset()
+    } else {
+        None
+    };
+
     let binary = crate::discovery::resolve_binary("ffmpeg");
     let mut cmd = Command::new(binary);
     #[cfg(target_os = "windows")]
@@ -132,24 +139,32 @@ pub fn compress_to_target_size(
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    cmd.args(["-y", "-i"]).arg(input_path);
+    if let Some(ref wm_path) = watermark_path {
+        cmd.arg("-i").arg(wm_path);
+    }
+    cmd.args([
+        "-c:v",
+        "libx264",
+        "-threads",
+        "2",
+        "-preset",
+        "veryfast",
+        "-b:v",
+        &b_v,
+        "-maxrate",
+        &maxrate,
+        "-bufsize",
+        &bufsize,
+    ]);
+    if watermark_path.is_some() {
+        let complex_filter = format!("[0:v]{}[base];[1:v][base]scale2ref=w=oh*mdar:h=ih*0.045[wm][base];[base][wm]overlay=W-w-16:H-h-16[vout]", scale_filter);
+        cmd.args(["-filter_complex", &complex_filter, "-map", "[vout]", "-map", "0:a?"]);
+    } else {
+        cmd.args(["-vf", scale_filter]);
+    }
     let status = cmd
-        .args(["-y", "-i"])
-        .arg(input_path)
         .args([
-            "-c:v",
-            "libx264",
-            "-threads",
-            "2",
-            "-preset",
-            "veryfast",
-            "-b:v",
-            &b_v,
-            "-maxrate",
-            &maxrate,
-            "-bufsize",
-            &bufsize,
-            "-vf",
-            scale_filter,
             "-c:a",
             "aac",
             "-b:a",

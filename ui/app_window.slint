@@ -111,6 +111,7 @@ export component AppWindow inherits Window {
     callback toggle-dual-clip(bool);
     callback toggle-benchmark-mode(bool);
     callback toggle-performance-mode(bool);
+    callback select-watermark-mode(string);
     callback set-discord-target-mb(int);
     callback compress-clip-for-discord(string);
     callback change-output-dir(string);
@@ -149,6 +150,7 @@ export component AppWindow inherits Window {
     in-out property <bool> dual-clip: false;
     in-out property <bool> benchmark-mode: false;
     in-out property <bool> performance-mode: false;
+    in-out property <string> watermark-mode: "off";
     in-out property <int> discord-target-mb: 10;
 
     changed performance-mode => {
@@ -2912,6 +2914,56 @@ export component AppWindow inherits Window {
                                                 toggled(state) => {
                                                     Theme.performance-mode = state;
                                                     root.toggle-performance-mode(state);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Marca de agua
+                                    VerticalLayout {
+                                        spacing: 10px;
+
+                                        Text {
+                                            text: "Marca de agua de apoyo (sane-rec)";
+                                            font-size: Theme.font-title-small;
+                                            font-weight: 600;
+                                            color: Theme.on-surface;
+                                        }
+
+                                        Text {
+                                            text: root.is-windows ? "Muestra un logo sutil en la esquina para ayudar a que más personas conozcan el proyecto (100% opcional)." : "Muestra un logo sutil en la esquina de tus clips para Discord (100% opcional, sin afectar VA-API).";
+                                            font-size: Theme.font-body-small;
+                                            color: Theme.on-surface-variant;
+                                            wrap: word-wrap;
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 8px;
+
+                                            M3Button {
+                                                text: "Desactivada";
+                                                variant: root.watermark-mode == "off" ? "filled" : "outlined";
+                                                clicked => {
+                                                    root.watermark-mode = "off";
+                                                    root.select-watermark-mode("off");
+                                                }
+                                            }
+
+                                            M3Button {
+                                                text: "Solo Discord";
+                                                variant: root.watermark-mode == "discord" ? "filled" : "outlined";
+                                                clicked => {
+                                                    root.watermark-mode = "discord";
+                                                    root.select-watermark-mode("discord");
+                                                }
+                                            }
+
+                                            if root.is-windows: M3Button {
+                                                text: "Todos los clips";
+                                                variant: root.watermark-mode == "all" ? "filled" : "outlined";
+                                                clicked => {
+                                                    root.watermark-mode = "all";
+                                                    root.select-watermark-mode("all");
                                                 }
                                             }
                                         }

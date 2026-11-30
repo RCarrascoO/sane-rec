@@ -732,6 +732,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     apply_theme_to_ui(&ui, &config);
     ui.set_performance_mode(perf_mode);
     ui.global::<Theme>().set_performance_mode(perf_mode);
+    ui.set_watermark_mode(config.video.watermark_mode.clone().into());
     ui.set_output_path(
         config
             .storage
@@ -2660,6 +2661,31 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     "Modo rendimiento desactivado. Reinicia sane-rec para volver al modo normal."
                 };
                 show_toast(&ui, "bolt", msg);
+            }
+        });
+    }
+
+    {
+        let ui_weak = ui.as_weak();
+        let engine_clone = local_engine.clone();
+        ui.on_select_watermark_mode(move |mode| {
+            let mode_str = match mode.as_str() {
+                "discord" => "discord",
+                "all" => "all",
+                _ => "off",
+            };
+            if let Some(ref eng) = engine_clone {
+                let mut cfg = eng.config();
+                cfg.video.watermark_mode = mode_str.to_string();
+                let _ = cfg.save();
+                eng.update_config(cfg);
+            } else if let Ok(mut cfg) = Config::load() {
+                cfg.video.watermark_mode = mode_str.to_string();
+                let _ = cfg.save();
+            }
+
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_watermark_mode(mode_str.into());
             }
         });
     }

@@ -77,10 +77,30 @@ pub struct VideoConfig {
     pub codec: String,
     #[serde(default)]
     pub custom_threads: Option<u32>,
+    #[serde(default = "default_watermark_mode")]
+    pub watermark_mode: String,
 }
 
 fn default_video_codec() -> String {
     "libx264".to_string()
+}
+
+fn default_watermark_mode() -> String {
+    "off".to_string()
+}
+
+pub fn ensure_watermark_asset() -> Option<PathBuf> {
+    const WATERMARK_PNG: &[u8] = include_bytes!("../assets/watermark.png");
+    let dir = directories::BaseDirs::new()?.config_dir().join("sane-rec");
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("watermark.png");
+    let needs_write = std::fs::metadata(&path)
+        .map(|m| m.len() != WATERMARK_PNG.len() as u64)
+        .unwrap_or(true);
+    if needs_write {
+        std::fs::write(&path, WATERMARK_PNG).ok()?;
+    }
+    Some(path)
 }
 
 impl Default for VideoConfig {
@@ -94,6 +114,7 @@ impl Default for VideoConfig {
             crf: 23,
             codec: "libx264".to_string(),
             custom_threads: None,
+            watermark_mode: "off".to_string(),
         }
     }
 }
