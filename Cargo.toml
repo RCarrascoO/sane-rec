@@ -17,6 +17,7 @@ notify-rust = "4.11"
 directories = "5.0"
 chrono = "0.4"
 libc = "0.2"
+cpal = "0.15"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 slint = { version = "1.8", features = ["renderer-software"] }
@@ -31,7 +32,6 @@ slint-build = "1.8"
 winresource = "0.1"
 
 [target.'cfg(windows)'.dependencies]
-cpal = "0.15"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",

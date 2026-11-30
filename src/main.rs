@@ -664,6 +664,25 @@ fn default_codec_for_profile(profile: &str) -> Option<&'static str> {
     }
 }
 
+fn open_clip_external(target: &std::path::Path) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let path_arg = target.to_string_lossy().to_string();
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", &path_arg])
+            .creation_flags(0x08000000)
+            .spawn();
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if std::process::Command::new("mpv").arg(target).spawn().is_err() {
+            let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+        }
+    }
+}
+
 /// Ejecuta la interfaz gráfica moderna Slint.
 fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     #[allow(unused_mut)]
@@ -782,6 +801,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     // Candado atómico para evitar que múltiples clics abran diálogos superpuestos o bloqueen la UI
     let dialog_open_guard = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let daemon_running_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let clip_player = Arc::new(sane_rec::ClipPlayer::new());
+    let frame_in_flight = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     let engine = Arc::new(ReplayEngine::new(config.clone()).map_err(|e| e.to_string())?);
     let local_engine = Some(engine.clone());
@@ -1328,6 +1349,9 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     {
         let output_dir = config.storage.output_dir.clone();
         let engine_clone = local_engine.clone();
+        let clip_player_clone = clip_player.clone();
+        let frame_in_flight_clone = frame_in_flight.clone();
+        let ui_weak = ui.as_weak();
         ui.on_play_clip(move |path_str| {
             let current_dir = resolve_active_output_dir(&engine_clone, &output_dir);
             let p = PathBuf::from(path_str.as_str());
@@ -1337,22 +1361,149 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 current_dir.join(path_str.as_str())
             };
 
-            #[cfg(target_os = "windows")]
-            {
-                use std::os::windows::process::CommandExt;
-                let path_arg = target.to_string_lossy().to_string();
-                let _ = std::process::Command::new("cmd")
-                    .args(["/C", "start", "", &path_arg])
-                    .creation_flags(0x08000000)
-                    .spawn();
+            if !target.exists() {
+                if let Some(ui) = ui_weak.upgrade() {
+                    show_toast(&ui, "warning", "El clip seleccionado no existe");
+                }
+                return;
             }
 
-            #[cfg(not(target_os = "windows"))]
-            {
-                if std::process::Command::new("mpv").arg(&target).spawn().is_err() {
-                    let _ = std::process::Command::new("xdg-open").arg(target).spawn();
-                }
+            let title = target
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| target.to_string_lossy().to_string());
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_open(true);
+                ui.set_player_title(title.into());
+                ui.set_player_path(target.to_string_lossy().as_ref().into());
+                ui.set_player_playing(true);
+                ui.set_player_position(0.0);
+                ui.set_player_time_text("00:00 / 00:00".into());
             }
+
+            let ui_weak_frame = ui_weak.clone();
+            let frame_in_flight_for_frame = frame_in_flight_clone.clone();
+            let on_frame = move |frame: sane_rec::PlayerFrame| {
+                if frame_in_flight_for_frame.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    return;
+                }
+                let ui_weak_for_frame = ui_weak_frame.clone();
+                let frame_flight = frame_in_flight_for_frame.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak_for_frame.upgrade() {
+                        if frame.rgb_data.len()
+                            == (frame.width as usize * frame.height as usize * 3)
+                        {
+                            let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+                                &frame.rgb_data,
+                                frame.width,
+                                frame.height,
+                            );
+                            ui.set_player_frame(slint::Image::from_rgb8(buf));
+                        }
+                    }
+                    frame_flight.store(false, std::sync::atomic::Ordering::Release);
+                });
+            };
+
+            let ui_weak_state = ui_weak.clone();
+            let on_state = move |state: sane_rec::PlayerState| {
+                let ui_weak_for_state = ui_weak_state.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak_for_state.upgrade() {
+                        ui.set_player_playing(state.playing);
+                        ui.set_player_position(state.position_secs);
+                        ui.set_player_duration(state.duration_secs);
+                        ui.set_player_time_text(
+                            format!(
+                                "{} / {}",
+                                sane_rec::format_time_mmss(state.position_secs),
+                                sane_rec::format_time_mmss(state.duration_secs)
+                            )
+                            .into(),
+                        );
+                        if let Some(err) = state.error {
+                            show_toast(&ui, "warning", &err);
+                        }
+                    }
+                });
+            };
+
+            clip_player_clone.open(target, on_frame, on_state);
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        ui.on_player_toggle_play(move || {
+            clip_player_clone.toggle_play_pause();
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        ui.on_player_seek(move |pos| {
+            clip_player_clone.seek(pos);
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_player_set_volume(move |vol| {
+            let v = vol.clamp(0.0, 1.0);
+            clip_player_clone.set_volume(v);
+            clip_player_clone.set_muted(false);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_volume(v);
+                ui.set_player_muted(false);
+            }
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_player_toggle_mute(move || {
+            let muted = clip_player_clone.toggle_mute();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_muted(muted);
+            }
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        let ui_weak = ui.as_weak();
+        ui.on_player_close(move || {
+            clip_player_clone.stop();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_open(false);
+                ui.set_player_playing(false);
+            }
+        });
+    }
+
+    {
+        let clip_player_clone = clip_player.clone();
+        let ui_weak = ui.as_weak();
+        let output_dir = config.storage.output_dir.clone();
+        let engine_clone = local_engine.clone();
+        ui.on_player_open_external(move |path| {
+            clip_player_clone.stop();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_open(false);
+                ui.set_player_playing(false);
+            }
+
+            let current_dir = resolve_active_output_dir(&engine_clone, &output_dir);
+            let p = PathBuf::from(path.as_str());
+            let target = if p.is_absolute() && p.exists() {
+                p
+            } else {
+                current_dir.join(path.as_str())
+            };
+            open_clip_external(&target);
         });
     }
 
@@ -2749,6 +2900,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     ui.run()?;
+    clip_player.stop();
     Ok(())
 }
 

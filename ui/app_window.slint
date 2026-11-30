@@ -117,6 +117,12 @@ export component AppWindow inherits Window {
     callback delete-clip(string);
     callback select-theme(string);
     callback select-community-theme(string);
+    callback player-toggle-play();
+    callback player-seek(float);
+    callback player-set-volume(float);
+    callback player-toggle-mute();
+    callback player-close();
+    callback player-open-external(string);
 
     // -------------------------------------------------------------------------
     // Propiedades públicas para bindings con Rust
@@ -203,6 +209,17 @@ export component AppWindow inherits Window {
     in-out property <string> toast-message: "";
     in-out property <string> toast-icon: "info";
     in-out property <bool> toast-visible: false;
+
+    in-out property <bool> player-open: false;
+    in-out property <string> player-title: "";
+    in-out property <string> player-path: "";
+    in-out property <image> player-frame;
+    in-out property <bool> player-playing: false;
+    in-out property <float> player-position: 0.0;
+    in-out property <float> player-duration: 0.0;
+    in-out property <string> player-time-text: "00:00 / 00:00";
+    in-out property <float> player-volume: 1.0;
+    in-out property <bool> player-muted: false;
 
     // Estado desplegable interno para dropdowns
     property <bool> sink-dropdown-open: false;
@@ -4564,6 +4581,168 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+
+        if root.player-open: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #000000CC;
+
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                clicked => {
+                    root.player-close();
+                }
+            }
+
+            Rectangle {
+                x: Math.floor((parent.width - self.width) / 2px) * 1px;
+                y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                width: parent.width - 48px;
+                height: parent.height - 48px;
+                background: Theme.surface-container;
+                border-radius: Theme.radius-lg;
+                border-width: 0px;
+                clip: true;
+
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        height: 44px;
+                        spacing: 8px;
+                        alignment: start;
+
+                        Text {
+                            text: root.player-title;
+                            color: Theme.on-surface;
+                            font-size: Theme.font-title-medium;
+                            font-weight: 700;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+
+                        M3StatusChip {
+                            text: "Experimental";
+                            status: "active";
+                        }
+
+                        M3Button {
+                            text: "Abrir externo";
+                            icon-name: "window";
+                            variant: "tonal";
+                            btn-height: 40px;
+                            btn-padding-h: 14px;
+                            clicked => {
+                                root.player-open-external(root.player-path);
+                            }
+                        }
+
+                        M3Button {
+                            text: "";
+                            icon-name: "close";
+                            variant: "tonal";
+                            btn-height: 40px;
+                            btn-padding-h: 10px;
+                            clicked => {
+                                root.player-close();
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: #000000;
+                        border-radius: Theme.radius-md;
+                        clip: true;
+
+                        Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.player-frame;
+                            image-fit: contain;
+                        }
+
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            clicked => {
+                                root.player-toggle-play();
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        M3Slider {
+                            horizontal-stretch: 1;
+                            minimum: 0.0;
+                            maximum: root.player-duration > 0.1 ? root.player-duration : 1.0;
+                            value: root.player-position;
+                            changed(v) => {
+                                root.player-seek(v);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 8px;
+                            alignment: start;
+
+                            M3Button {
+                                text: "";
+                                icon-name: root.player-playing ? "pause" : "play";
+                                variant: "tonal";
+                                btn-height: 40px;
+                                btn-padding-h: 10px;
+                                clicked => {
+                                    root.player-toggle-play();
+                                }
+                            }
+
+                            Text {
+                                text: root.player-time-text;
+                                color: Theme.on-surface-variant;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+
+                            M3Button {
+                                text: "";
+                                icon-name: root.player-muted || root.player-volume <= 0.01 ? "volume_off" : "volume_up";
+                                variant: "tonal";
+                                btn-height: 40px;
+                                btn-padding-h: 10px;
+                                clicked => {
+                                    root.player-toggle-mute();
+                                }
+                            }
+
+                            M3Slider {
+                                width: 110px;
+                                minimum: 0.0;
+                                maximum: 1.0;
+                                value: root.player-muted ? 0.0 : root.player-volume;
+                                changed(v) => {
+                                    root.player-set-volume(v);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Banner / Toast flotante de notificación in-app M3 (Cero bordes)
         M3Toast {

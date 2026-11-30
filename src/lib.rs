@@ -6,6 +6,7 @@ pub mod crash_handler;
 pub mod discovery;
 pub mod engine;
 pub mod ipc;
+pub mod player;
 pub mod profiles;
 pub mod profiles_manager;
 pub mod updater;
@@ -32,6 +33,7 @@ pub use engine::{
 pub use ipc::{
     parse_windows_hotkey, reload_windows_hotkeys, IpcCommand, IpcRequest, IpcResponse,
 };
+pub use player::{compute_preview_size, format_time_mmss, ClipPlayer, PlayerFrame, PlayerState};
 pub use profiles::EncoderProfile;
 pub use profiles_manager::HardwareProfile;
 pub use updater::{
