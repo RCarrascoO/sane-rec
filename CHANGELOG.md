@@ -1,5 +1,8 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.5 - 2026-11-29
+- **Reproductor Nativo Embebido (Experimental):** Nuevo visor integrado en la app (`src/player.rs`) impulsado por `ffmpeg` + `cpal` → `SharedPixelBuffer` (sin dependencias C nuevas, 100% compatible con Linux, Windows, Modo Default y Modo Rendimiento). Incluye Play/Pausa, barra de progreso con seek, control de volumen/silencio en tiempo real, botón **Abrir externo** y cierre limpio sin procesos zombis.
+
 ## v0.8.4 - 2026-11-29
 - **Fixes Linux (`wf-recorder`):** Descarte automático del último segmento activo en `save_clip()` (con espera breve si solo existe 1 segmento) y `-avoid_negative_ts make_zero` en `-sseof`, eliminando clips rotos con NAL H.264 corruptos y DTS no monotónicos. Fallback automático a `Sane Safe` en grabación continua si VA-API falla en monitores rotados (`Transform: 90`).
 - **Modo Rendimiento (Experimental):** Nuevo submodo opt-in en Ajustes (requiere reiniciar) con renderizado por software en Slint (`BackendSelector`), omisión de `AudioPeakMonitor` en reposo, `Timer` a 1 Hz y frontend Minimal dedicado (paleta plana oscura de alto contraste, radios `2px`, rail compacto y sin sombras). Modo Default 100% intacto.
