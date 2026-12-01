@@ -264,11 +264,86 @@ export global Theme {
         root.is-minecraft ? 0px :
         (root.is-fortnite ? 4px : 999px);
 
-    // Estados funcionales armónicos M3
+    // Estados funcionales armónicos M3 + Tokens exactos HTML v4
     out property <color> success: #A8DAB5;
     out property <color> on-success: #133800;
     out property <color> success-container: #295111;
     out property <color> on-success-container: #C2EF9F;
+
+    // Mint (Tile activo de audio + Live pill del HTML v4)
+    out property <color> mint:
+        root.active-theme == "light" ? #146C43 :
+        root.active-theme == "minecraft" ? #3C8527 :
+        root.active-theme == "fortnite" ? #4DF3A3 :
+        #A6F2C5;
+    out property <color> mint-container:
+        root.active-theme == "light" ? #CBEFD9 :
+        root.active-theme == "minecraft" ? #3C8527 :
+        root.active-theme == "fortnite" ? #165248CC :
+        #1A3D2E;
+    out property <color> on-mint-container:
+        root.active-theme == "light" ? #0A3622 :
+        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "fortnite" ? #D8FFEC :
+        #BFF8D5;
+
+    // Gradientes y bordes exactos del HTML v4
+    out property <brush> hero-bg:
+        root.performance-mode ? #1B1826 :
+        root.active-theme == "oled" ? @linear-gradient(145deg, #1B132E 0%, #0B0912 100%) :
+        root.active-theme == "light" ? @linear-gradient(145deg, #E8DCFF 0%, #EFE7FA 100%) :
+        root.active-theme == "minecraft" ? #222224ED :
+        root.active-theme == "fortnite" ? @linear-gradient(135deg, #22489ADB 0%, #102452DB 100%) :
+        @linear-gradient(145deg, #2B2142 0%, #211B31 100%);
+
+    out property <brush> banner-bg:
+        root.performance-mode ? #18181D :
+        root.active-theme == "oled" ? @linear-gradient(125deg, #171224 0%, #0C0B10 100%) :
+        root.active-theme == "light" ? @linear-gradient(125deg, #EDE4FA 0%, #F5EFFB 100%) :
+        root.active-theme == "minecraft" ? #222224ED :
+        root.active-theme == "fortnite" ? @linear-gradient(135deg, #1C3C82D1 0%, #0F204ADB 100%) :
+        @linear-gradient(125deg, #272136 0%, #1F1C29 65%, #2B2030 100%);
+
+    out property <color> v4-surf:
+        root.active-theme == "minecraft" ? #222224ED :
+        root.active-theme == "fortnite" ? #142C62BD :
+        root.surface-container;
+
+    out property <color> v4-surf-high:
+        root.active-theme == "minecraft" ? #C6C7CA :
+        root.active-theme == "fortnite" ? #2D5098AD :
+        root.surface-container-high;
+
+    out property <color> v4-rail:
+        root.active-theme == "minecraft" ? #18181AF0 :
+        root.active-theme == "fortnite" ? #071230EB :
+        root.surface-container-low;
+
+    out property <color> v4-border-card:
+        root.is-minecraft ? #000000 :
+        root.is-fortnite ? #A8CDFF29 :
+        Colors.transparent;
+    out property <length> v4-border-card-w:
+        root.is-minecraft ? 2px :
+        root.is-fortnite ? 1px :
+        0px;
+
+    out property <color> v4-border-btn:
+        root.is-minecraft ? #000000 : Colors.transparent;
+    out property <length> v4-border-btn-w:
+        root.is-minecraft ? 2px : 0px;
+
+    out property <length> r-card: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 14px : 26px;
+    out property <length> r-tile: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 12px : 22px;
+    out property <length> r-btn: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 10px : 999px;
+    out property <length> r-conn-in: root.is-minecraft ? 0px : root.is-fortnite ? 6px : 8px;
+    out property <length> r-conn-out: root.is-minecraft ? 0px : root.is-fortnite ? 10px : 16px;
+
+    out property <color> text-muted:
+        root.active-theme == "light" ? #79747E :
+        root.active-theme == "minecraft" ? #9E9FA3 :
+        root.active-theme == "fortnite" ? #7C9AD0 :
+        #8C839B;
 
     out property <color> warning: #FDD663;
     out property <color> on-warning: #3E2E00;

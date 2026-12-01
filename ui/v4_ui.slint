@@ -1,0 +1,268 @@
+// sane-rec v0.9.0 — Primitivos 1:1 del Master Blueprint HTML v4
+// PixelOS M3 Expressive + Minecraft Ore UI 1.21 (bisel 3D) + Fortnite Discovery
+import { Theme } from "theme.slint";
+import { M3Icon } from "components.slint";
+
+// Switch compacto 46x26px (.m3-switch)
+export component V4Switch inherits Rectangle {
+    in property <bool> checked: false;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    width: 46px;
+    height: 26px;
+    border-radius: Theme.r-btn;
+    background: root.checked ? Theme.primary : Theme.surface-container-highest;
+    border-width: Theme.v4-border-btn-w;
+    border-color: Theme.v4-border-btn;
+    opacity: root.enabled ? 1.0 : 0.5;
+
+    Rectangle {
+        width: root.checked ? 20px : 16px;
+        height: root.checked ? 20px : 16px;
+        x: root.checked ? 23px : 5px;
+        y: root.checked ? 3px : 5px;
+        border-radius: Theme.r-btn;
+        background: root.checked ? Theme.on-primary : Theme.on-surface-variant;
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+// Botón conectado de grupo (.m3-conn button)
+export component V4ConnBtn inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> active: false;
+    in property <bool> is-first: false;
+    in property <bool> is-last: false;
+    in property <length> btn-height: 30px;
+    in property <length> text-size: 11px;
+    callback clicked();
+
+    height: root.btn-height;
+    horizontal-stretch: 1;
+    background: root.active ? Theme.primary :
+                Theme.is-minecraft ? #C6C7CA :
+                touch.has-hover ? Theme.v4-surf-high : #80808024;
+    border-width: Theme.v4-border-btn-w;
+    border-color: Theme.v4-border-btn;
+    border-top-left-radius: root.active || root.is-first ? Theme.r-conn-out : Theme.r-conn-in;
+    border-bottom-left-radius: root.active || root.is-first ? Theme.r-conn-out : Theme.r-conn-in;
+    border-top-right-radius: root.active || root.is-last ? Theme.r-conn-out : Theme.r-conn-in;
+    border-bottom-right-radius: root.active || root.is-last ? Theme.r-conn-out : Theme.r-conn-in;
+
+    // Bisel 3D Minecraft Ore UI 1.21
+    if Theme.is-minecraft: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: 2px; background: #FFFFFF60; }
+    if Theme.is-minecraft: Rectangle { x: 2px; y: parent.height - 5px; width: parent.width - 4px; height: 3px; background: #0000005C; }
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        font-size: root.text-size;
+        font-weight: root.active ? 700 : 600;
+        color: root.active ? Theme.on-primary :
+               Theme.is-minecraft ? #1E1E1F : Theme.on-surface-variant;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Botón CTA principal con badge de atajo (.cta-pill + .kbd)
+export component V4CtaPill inherits Rectangle {
+    in property <string> text: "";
+    in property <string> kbd: "";
+    in property <string> variant: "primary"; // "primary" | "tonal" | "rec"
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 44px;
+    border-radius: Theme.r-btn;
+    border-width: Theme.v4-border-btn-w;
+    border-color: Theme.v4-border-btn;
+    opacity: root.enabled ? 1.0 : 0.45;
+    background: root.variant == "primary" ? Theme.primary :
+                root.variant == "rec" ? Theme.tertiary :
+                Theme.v4-surf-high;
+
+    if Theme.is-minecraft: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: 3px; background: #FFFFFF60; }
+    if Theme.is-minecraft: Rectangle { x: 2px; y: parent.height - 6px; width: parent.width - 4px; height: 4px; background: #0000005C; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: space-between;
+
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: 700;
+            color: root.variant == "primary" ? Theme.on-primary :
+                   root.variant == "rec" ? Theme.on-tertiary :
+                   Theme.is-minecraft ? #1E1E1F : Theme.on-surface;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.kbd != "": Rectangle {
+            y: Math.floor((parent.height - self.height) / 2px) * 1px;
+            height: 22px;
+            border-radius: Theme.r-btn;
+            background: #00000038;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: root.kbd;
+                    font-size: 10px;
+                    font-weight: 800;
+                    color: root.variant == "primary" ? Theme.on-primary :
+                           root.variant == "rec" ? Theme.on-tertiary :
+                           Theme.is-minecraft ? #1E1E1F : Theme.on-surface;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Botón píldora compacto (.pill-btn)
+export component V4PillBtn inherits Rectangle {
+    in property <string> text: "";
+    in property <string> icon-name: "";
+    in property <string> variant: "tonal"; // "primary" | "tonal" | "ghost" | "danger"
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 30px;
+    border-radius: Theme.r-btn;
+    border-width: Theme.v4-border-btn-w;
+    border-color: Theme.v4-border-btn;
+    opacity: root.enabled ? 1.0 : 0.45;
+    background: root.variant == "primary" ? Theme.primary :
+                root.variant == "danger" ? Theme.tertiary :
+                root.variant == "ghost" ? Theme.v4-surf-high :
+                Theme.secondary-container;
+
+    if Theme.is-minecraft: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: 2px; background: #FFFFFF60; }
+    if Theme.is-minecraft: Rectangle { x: 2px; y: parent.height - 5px; width: parent.width - 4px; height: 3px; background: #0000005C; }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 5px;
+        alignment: center;
+
+        if root.icon-name != "": M3Icon {
+            y: Math.floor((parent.height - self.height) / 2px) * 1px;
+            name: root.icon-name;
+            icon-size: 13px;
+            icon-color: root.variant == "primary" ? Theme.on-primary :
+                        root.variant == "danger" ? Theme.on-tertiary :
+                        root.variant == "ghost" ? (Theme.is-minecraft ? #1E1E1F : Theme.on-surface) :
+                        Theme.on-secondary-container;
+        }
+
+        Text {
+            text: root.text;
+            font-size: 11px;
+            font-weight: 700;
+            color: root.variant == "primary" ? Theme.on-primary :
+                   root.variant == "danger" ? Theme.on-tertiary :
+                   root.variant == "ghost" ? (Theme.is-minecraft ? #1E1E1F : Theme.on-surface) :
+                   Theme.on-secondary-container;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Fila Android 16 Split-Corner (.a16-row)
+export component V4A16Row inherits Rectangle {
+    in property <bool> is-first: false;
+    in property <bool> is-last: false;
+    in property <brush> row-bg: Theme.v4-surf;
+
+    background: root.row-bg;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    border-top-left-radius: Theme.is-minecraft ? 0px : (root.is-first ? Theme.r-tile : 8px);
+    border-top-right-radius: Theme.is-minecraft ? 0px : (root.is-first ? Theme.r-tile : 8px);
+    border-bottom-left-radius: Theme.is-minecraft ? 0px : (root.is-last ? Theme.r-tile : 8px);
+    border-bottom-right-radius: Theme.is-minecraft ? 0px : (root.is-last ? Theme.r-tile : 8px);
+
+    VerticalLayout {
+        padding-top: 11px;
+        padding-bottom: 11px;
+        padding-left: 14px;
+        padding-right: 14px;
+        @children
+    }
+}
+
+// Barra de medidor Android 16 (.a16-meter)
+export component V4Meter inherits Rectangle {
+    in property <float> level: 0.0; // 0.0..1.0
+
+    height: 8px;
+    border-radius: Theme.r-btn;
+    background: #00000042;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: Math.floor(parent.width * clamp(root.level, 0.0, 1.0) / 1px) * 1px;
+        border-radius: Theme.r-btn;
+        background: Theme.is-minecraft ? #6BC349 : Theme.mint;
+    }
+}
+
+// Toast flotante compacto centrado abajo (.toast)
+export component V4Toast inherits Rectangle {
+    in property <string> message: "";
+    in property <bool> is-visible: false;
+
+    visible: root.is-visible && root.message != "";
+    height: 34px;
+    border-radius: Theme.r-btn;
+    background: Theme.primary-container;
+    border-width: Theme.v4-border-btn-w;
+    border-color: Theme.v4-border-btn;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: center;
+        Text {
+            text: root.message;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-primary-container;
+            vertical-alignment: center;
+        }
+    }
+}
