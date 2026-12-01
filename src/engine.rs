@@ -2183,6 +2183,9 @@ impl ReplayEngine {
 
         // 2. Fallback de transcodificación de rescate alimentando pipe:0 en RAM si el remux directo falla o pesa < 1024 bytes
         if !copy_succeeded {
+            if std::fs::metadata(&output_path).map(|m| m.len() < 1024).unwrap_or(false) {
+                let _ = std::fs::remove_file(&output_path);
+            }
             eprintln!("Aviso: Remux directo en pipe devolvió error o archivo <1KB; ejecutando transcodificación de rescate.");
             let mut transcode_cmd = new_hidden_command(resolve_binary("ffmpeg"));
             transcode_cmd.args([
@@ -2232,6 +2235,7 @@ impl ReplayEngine {
                     child.wait_with_output()
                 }
                 Err(e) => {
+                    let _ = std::fs::remove_file(&output_path);
                     self.is_saving.store(false, Ordering::SeqCst);
                     return Err(EngineError::Io(e));
                 }
@@ -2256,8 +2260,9 @@ impl ReplayEngine {
                     "Fallo al transcodificar clip de rescate en Windows",
                     &err_detail,
                 );
+                let _ = std::fs::remove_file(&output_path);
                 return Err(EngineError::FfmpegError(
-                    "Error al guardar MP4 desde el buffer MPEG-TS en RAM".into(),
+                    "No se pudo guardar el clip (archivo vacío). Si el juego está en Pantalla completa exclusiva, cámbialo a Sin bordes (Borderless).".into(),
                 ));
             }
         }

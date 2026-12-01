@@ -813,7 +813,11 @@ fn run_windows_hotkey_loop() {
         let mut hotkeys_registered: bool = (ok_rec != 0) && (ok_save != 0);
         let mut last_trigger = std::time::Instant::now() - std::time::Duration::from_secs(1);
 
-        if is_mouse_vk(rec_binding.1) || is_mouse_vk(save_binding.1) {
+        // Polling con GetAsyncKeyState para mouse o cuando RegisterHotKey falla.
+        let mut rec_needs_poll = is_mouse_vk(rec_binding.1) || ok_rec == 0;
+        let mut save_needs_poll = is_mouse_vk(save_binding.1) || ok_save == 0;
+
+        if rec_needs_poll || save_needs_poll {
             mouse_timer = SetTimer(std::ptr::null_mut(), TIMER_ID_MOUSE, 20, None);
         }
 
@@ -868,7 +872,7 @@ fn run_windows_hotkey_loop() {
                     }
                 }
             } else if msg.message == WM_TIMER && mouse_timer != 0 && msg.wParam == mouse_timer {
-                if is_mouse_vk(rec_binding.1) {
+                if rec_needs_poll {
                     let is_down = check_hotkey_down(rec_binding.0, rec_binding.1);
                     if is_down && !rec_was_down {
                         if last_trigger.elapsed() >= std::time::Duration::from_millis(350) {
@@ -881,7 +885,7 @@ fn run_windows_hotkey_loop() {
                     rec_was_down = is_down;
                 }
 
-                if is_mouse_vk(save_binding.1) {
+                if save_needs_poll {
                     let is_down = check_hotkey_down(save_binding.0, save_binding.1);
                     if is_down && !save_was_down {
                         if last_trigger.elapsed() >= std::time::Duration::from_millis(350) {
@@ -948,10 +952,12 @@ fn run_windows_hotkey_loop() {
 
                     hotkeys_registered = (ok_rec != 0) && (ok_save != 0);
 
-                    let need_mouse = is_mouse_vk(rec_binding.1) || is_mouse_vk(save_binding.1);
-                    if need_mouse && mouse_timer == 0 {
+                    rec_needs_poll = is_mouse_vk(rec_binding.1) || ok_rec == 0;
+                    save_needs_poll = is_mouse_vk(save_binding.1) || ok_save == 0;
+                    let need_poll = rec_needs_poll || save_needs_poll;
+                    if need_poll && mouse_timer == 0 {
                         mouse_timer = SetTimer(std::ptr::null_mut(), TIMER_ID_MOUSE, 20, None);
-                    } else if !need_mouse && mouse_timer != 0 {
+                    } else if !need_poll && mouse_timer != 0 {
                         KillTimer(std::ptr::null_mut(), mouse_timer);
                         mouse_timer = 0;
                         rec_was_down = false;

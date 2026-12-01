@@ -733,6 +733,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_performance_mode(perf_mode);
     ui.global::<Theme>().set_performance_mode(perf_mode);
     ui.set_watermark_mode(config.video.watermark_mode.clone().into());
+    ui.set_crash_log_path(
+        sane_rec::crash_handler::get_crash_log_path()
+            .to_string_lossy()
+            .to_string()
+            .into(),
+    );
     ui.set_output_path(
         config
             .storage
@@ -890,6 +896,50 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     while let Some(cmd) = rx.recv().await {
                         let action = cmd.action.clone();
                         let was_running = engine_for_ipc.is_running();
+
+                        if action == "save" {
+                            if !was_running {
+                                cmd.error("El búfer de repetición no está activo");
+                                let ui_weak_clone = ui_weak_ipc.clone();
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = ui_weak_clone.upgrade() {
+                                        show_toast(
+                                            &ui,
+                                            "warning",
+                                            "Activa el 'Daemon replay' primero para guardar clips",
+                                        );
+                                    }
+                                });
+                            } else {
+                                let eng = engine_for_ipc.clone();
+                                let ui_weak_clone = ui_weak_ipc.clone();
+                                let out_dir = engine_for_ipc.config().storage.output_dir;
+                                tokio::task::spawn_blocking(move || match eng.save_clip() {
+                                    Ok(path) => {
+                                        cmd.ok_with_data(
+                                            format!("Replay guardado en {}", path.display()),
+                                            serde_json::json!({ "path": path.to_string_lossy() }),
+                                        );
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            if let Some(ui) = ui_weak_clone.upgrade() {
+                                                update_gallery_model(&ui, &out_dir);
+                                                show_toast(&ui, "save", "Replay guardado mediante atajo global");
+                                            }
+                                        });
+                                    }
+                                    Err(e) => {
+                                        cmd.error(format!("Error guardando replay: {}", e));
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            if let Some(ui) = ui_weak_clone.upgrade() {
+                                                show_toast(&ui, "warning", &format!("{}", e));
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                            continue;
+                        }
+
                         dispatch_ipc_command(&engine_for_ipc, cmd).await;
 
                         let status = engine_for_ipc.get_status();
@@ -2689,6 +2739,32 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
+
+    ui.on_open_logs_folder(move || {
+        std::thread::spawn(move || {
+            let dir = sane_rec::crash_handler::get_crash_log_path()
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from("."));
+            let _ = std::fs::create_dir_all(&dir);
+            #[cfg(target_os = "windows")]
+            let _ = sane_rec::discovery::new_hidden_command("explorer").arg(&dir).spawn();
+            #[cfg(not(target_os = "windows"))]
+            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
+        });
+    });
+
+    ui.on_open_github_repo(move || {
+        std::thread::spawn(move || {
+            const REPO_URL: &str = "https://github.com/RCarrascoO/sane-rec";
+            #[cfg(target_os = "windows")]
+            let _ = sane_rec::discovery::new_hidden_command("cmd")
+                .args(["/C", "start", "", REPO_URL])
+                .spawn();
+            #[cfg(not(target_os = "windows"))]
+            let _ = std::process::Command::new("xdg-open").arg(REPO_URL).spawn();
+        });
+    });
 
     {
         let ui_weak = ui.as_weak();

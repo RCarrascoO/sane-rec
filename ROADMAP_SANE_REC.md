@@ -1,9 +1,9 @@
-# Hoja de Ruta (Roadmap) — sane-rec (Post v0.7.2 / Actualizado v0.7.3)
+# Hoja de Ruta (Roadmap) — sane-rec (Actualizado v0.8.8 / Plan v0.8.9 – v1.0.0)
 
-Documento de planificación técnica para las próximas versiones de sane-rec.
+Documento oficial de planificación técnica y evolución de la arquitectura para **sane-rec**.
 
 ```
-                   HOJA DE RUTA SANE-REC (POST v0.7.2)
+                       HOJA DE RUTA SANE-REC (EVOLUCIÓN)
   ┌──────────────────────────────────────────────────────────────────┐
   │ 1. BACKEND & COMPRESSOR UPDATE (Base sólida, YAGNI & Eficiencia) │ [✅ COMPLETADO v0.7.3]
   │    • Limpieza de código muerto (GStreamer), YAGNI & optimización │
@@ -11,20 +11,34 @@ Documento de planificación técnica para las próximas versiones de sane-rec.
   │    • Estabilización VA-API (renderD128) y blindaje multi-shell   │
   │    • Telemetría forense expandida (VRAM, GPU, CLI ejecutada)     │
   ├──────────────────────────────────────────────────────────────────┤
-  │ 2. GRAPHICS UPDATE (Aceleración Hardware AMD & Nvidia en Windows)│ [✅ COMPLETADO v0.7.6]
+  │ 2. GRAPHICS UPDATE (Aceleración Hardware AMD/Intel/Nvidia Win)   │ [✅ COMPLETADO v0.7.6]
   │    • AMD Radeon & Intel QSV: Mapeo AMF/QSV Zero B-Frames         │
   │    • Nvidia NVENC: Sincronía A/V WASAPI y normalización de códec │
   │    • HEVC Fix: Inyección VPS/SPS/PPS (hvc1) + hevc_mp4toannexb   │
   │    • Resiliencia DXGI: Compuerta MPEG-TS + Watchdog + GdiGrab    │
   ├──────────────────────────────────────────────────────────────────┤
-  │ 3. OPTIMICE UPDATE (Tuning de Recursos en Windows)               │ [⏳ PRÓXIMA FASE]
-  │    • Afinado fino del uso de CPU/GPU en captura DXGI             │
-  │    • Reducción al mínimo de overhead durante gameplay            │
+  │ 3. OPTIMIZACIÓN, MODO RENDIMIENTO, REPRODUCTOR & MARCA DE AGUA   │ [✅ COMPLETADO v0.8.8]
+  │    • Calidad granular QualityTier (4x3 perfiles de codificación) │
+  │    • Modo Rendimiento (0% GPU en UI, throttling & compact rail)  │
+  │    • Reproductor embebido nativo (`ffmpeg + cpal`) con seek/pause│
+  │    • Compatibilidad robusta FFmpeg 9.x y MP4 fragmentado anti-cor│
+  │    • Marca de agua opt-in (`sane-rec` corner watermark)         │
   ├──────────────────────────────────────────────────────────────────┤
-  │ 4. FRONTEND & UX UPDATE (Salto Visual en Slint & System Tray)    │
-  │    • Rediseño de tema principal, componentes y comunidad         │
-  │    • System Tray (Windows & Linux): Cierre a 2do plano sin cortar│
-  │      el búfer, icono en bandeja y menú contextual rápido         │
+  │ 4. HIGIENE, DIAGNÓSTICO TRANSPARENTE & INFORMACIÓN UI            │ [🚧 EN CURSO v0.8.9]
+  │    • Cero clips de 0 KB / toasts reales y consistencia de estado │
+  │    • Fallback robusto `GetAsyncKeyState` y hotkeys globales      │
+  │    • Aviso 720p60 del reproductor y control de aceleración       │
+  │    • Tarjeta de logs de diagnóstico, benchmarks y créditos GitHub│
+  ├──────────────────────────────────────────────────────────────────┤
+  │ 5. REWORK COMPLETO DE UI SLINT & SYSTEM TRAY MULTIPLATAFORMA     │ [⏳ PRÓXIMA FASE v0.9.x]
+  │    • Rediseño total de la experiencia visual en Slint (M3 Expr.) │
+  │    • System Tray nativo: SNI D-Bus (Linux) y NotifyIconW (Win32) │
+  │    • Cierre a segundo plano sin interrumpir búfer ni hotkeys     │
+  ├──────────────────────────────────────────────────────────────────┤
+  │ 6. CONSOLIDACIÓN ESTABLE (v1.0.0)                                │ [🔮 FUTURO v1.0.0]
+  │    • Graduación definitiva de funciones experimentales          │
+  │    • Investigación avanzada Windows Graphics Capture (WGC API)   │
+  │    • Empaquetado oficial AUR (Arch Linux) y winget (Windows)     │
   └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -68,61 +82,63 @@ Esta fase se consolidó entre **v0.7.4** y **v0.7.6**, unificando la aceleració
 - **v0.7.5:** Hotfix de audio WASAPI (eliminación de `-use_wallclock_as_timestamps 1` y `first_pts=0`) + hot-swap y reconexión automática de dispositivos de audio a 1 Hz (`WinCapture` y `audio_monitor.rs`).
 - **v0.7.6:** Compuerta de vídeo real MPEG-TS (`PID 0x100` PUSI) en `save_clip()`, watchdog con auto-reinicio no bloqueante y fallback automático a `GdiGrab` tras 2 stalls DXGI en 60s, `-stats_period 5` para conservar errores en telemetría, desacople de Discord Compressor en grabaciones continuas (`<10 MB` estricto) y normalización de códec al arranque.
 
-Esta actualización unifica el soporte y optimización de aceleración por GPU dedicada en Windows, garantizando paridad de rendimiento tanto en arquitecturas AMD Radeon como en Nvidia GeForce.
+---
 
-### 2.1. AMD Radeon (Portación de Perfil VA-API Zero B-Frames a Windows)
-- **Investigación y Paridad AMF / D3D11VA:**
-  - Trasladar los flags de bajísima latencia y cero b-frames (`b_frames=0`) de VA-API Linux a los encoders AMF (`h264_amf` / `hevc_amf`) en Windows.
-  - Diseñar el perfil optimizado para tarjetas AMD Radeon Polaris (como la RX 570) para lograr el mismo rendimiento fluido y bajo uso de CPU que se obtiene en Linux con `vaapi`.
+## 3. Estabilización, Modo Rendimiento, Reproductor Nativo, FFmpeg 9.x & Marca de Agua — ✅ COMPLETADA (v0.8.0 – v0.8.8)
 
-### 2.2. Nvidia GeForce (NVENC Pipeline & Sincronía A/V)
-- **Corrección del Desfase de Audio en Grabación Continua (`h264_nvenc`):**
-  - **Diagnóstico empírico (Benchmark 18-11 19:20):** La codificación por GPU alcanza 60 FPS clavados con 0 pérdidas de cuadros, pero se percibe un retraso progresivo del audio respecto al video en gameplay intenso (Fortnite).
-  - **Causa raíz:** La latencia ultrabaja del codificador NVENC (`-tune ull`, `-zerolatency 1`) avanza a mayor velocidad que el búfer TCP/WASAPI loopback.
-  - **Solución técnica:** Alinear el reloj de captura de audio y video mediante compensación de drift en el filtro de remuestreo (`aresample=async=1000:min_hard_comp=0.100000:first_pts=0`) o estampación de timestamps con `-use_wallclock_as_timestamps 1`.
-  - **Mapeo de Perfiles:** Corregir el selector en la UI para que la opción `nvidia-nvenc` configure directamente el encoder nativo `h264_nvenc` en lugar del fallback por software `libx264`.
+Esta etapa de evolución consolidó el salto de rendimiento, usabilidad y robustez técnica de `sane-rec` entre las versiones **v0.8.0** y **v0.8.8**:
 
-### 2.3. Corrección Definitiva del Modo HEVC (`hevc_nvenc` / `hevc_amf`)
-- **Solución al "Cuadro Congelado con Audio" en Repeticiones (Replay Ring Buffer):**
-  - **Diagnóstico empírico (Benchmark 18-11 19:29 e imagen adjunta):** El búfer en RAM retiene los paquetes MPEG-TS y FFprobe detecta la pista de video HEVC a 60 FPS, pero al reproducir el archivo `.mp4` el reproductor muestra una imagen estática fija de la UI con solo audio sonando de fondo.
-  - **Causa raíz:** A diferencia de H.264 (que usa `-bsf:v dump_extra`), en HEVC dentro de contenedores MPEG-TS faltan las cabeceras de secuencia in-band repetitivas (VPS, SPS, PPS). Al cortar microsegmentos en RAM, el remuxer `-c:v copy` hacia MP4 carece de los conjuntos de parámetros en cada IDR, provocando que los decodificadores de video (Windows Media Player, Movies & TV, MPV) no puedan inicializar la decodificación de los frames siguientes y se congelen en el primer frame.
-  - **Solución técnica:**
-    1. Forzar en el encoder HEVC de Windows la repetición periódica de cabeceras completas (`-forced-idr 1` en `hevc_nvenc`, y parámetros de IDR periódicos en `hevc_amf`).
-    2. Incorporar el bitstream filter `-bsf:v hevc_mp4toannexb` (o `-bsf:v extract_extradata`) en la extracción y ensamblado del clip en `save_clip()`.
+- **Perfiles de Calidad Granular (`QualityTier` 4×3):**
+  - Introducción de esquemas predefinidos de codificación optimizados para equilibrar nitidez y consumo de recursos según el perfil de hardware del usuario.
+- **Modo Rendimiento (Performance Mode & Throttling):**
+  - Reducción del uso de CPU y GPU en la interfaz de usuario al mínimo (`0% GPU` en reposo).
+  - Throttling inteligente del temporizador de Slint (de 50 ms a 250 ms en reposo / estado oculto) y panel compacto lateral (`compact rail`).
+- **Reproductor Embebido Nativo (`ffmpeg + cpal`):**
+  - Reproductor multimedia integrado directamente en Slint utilizando decodificación FFmpeg desacoplada y pipeline de audio CPAL, permitiendo previsualizar clips guardados con controles de reproducción (pausa, seek, control de volumen) sin depender de reproductores externos.
+- **Compatibilidad con FFmpeg 9.x y MP4 Fragmentado (`fragmented MP4`):**
+  - Adaptación completa a las nuevas especificaciones de flujos y argumentos de FFmpeg 9.x.
+  - Implementación de contenedores MP4 fragmentados para garantizar que, ante cierres abruptos o caídas de proceso, los archivos de vídeo grabados no pierdan sus metadatos (`moov atom`) ni queden corruptos.
+- **Marca de Agua Opt-in (`Opt-in Corner Watermark`):**
+  - Inyección opcional y no invasiva de la marca de agua distintiva de `sane-rec` en una esquina del vídeo durante la grabación o compresión.
 
 ---
 
-## 3. Optimice Update (Optimización de Rendimiento en Windows)
-- **Afinado Fino de Captura DXGI:**
-  - Optimizar el loop de lectura de paquetes MPEG-TS y la gestión de memoria en RAM para minimizar cualquier consumo residual de CPU y GPU.
-  - Asegurar la menor latencia posible durante sesiones prolongadas de repetición instantánea (120s / 180s).
-  - Reducción al mínimo de la contención de hilos durante gameplay competitivo.
-- **Escalado y conversión Zero-Copy en GPU (`scale_d3d11` / D3D11 → NV12):** Evitar la descarga de frames `1080p BGRA` a RAM para superar el techo de ~36 FPS en iGPUs (Intel UHD 630 en laptops Optimus).
-- **Mapeo explícito de `device_idx` / `output_idx` DXGI:** Selección explícita de adaptador DXGI en sistemas multi-GPU / Optimus para evitar pérdida de captura al alternar entre iGPU y dGPU.
+## 4. Higiene, Diagnóstico Transparente e Información UI — 🚧 EN CURSO (v0.8.9)
+
+La versión **v0.8.9** se enfoca en pulir la estabilidad general, la experiencia de usuario y la visibilidad de diagnóstico forense:
+
+- **Higiene contra Clips de 0 KB:**
+  - Garantía estricta de que ningún comando de guardado de repetición genere archivos vacíos o corruptos, acompañados de notificaciones toast reales y informativas.
+- **Fallback Robusto `GetAsyncKeyState` & Hotkeys Globales:**
+  - Refuerzo en la escucha de atajos de teclado globales en Windows y Linux para evitar la pérdida de eventos bajo alta carga de juego.
+- **Aviso 720p60 del Reproductor y Control de Rendimiento:**
+  - Optimización de la decodificación del reproductor embebido con avisos de resolución recomendada y control de decodificación por hardware para evitar tirones.
+- **Tarjeta de Logs, Benchmarks y Créditos GitHub:**
+  - Nueva sección unificada en la interfaz para visualizar los logs de ejecución en tiempo real, resultados de benchmarks de hardware y accesos directos al repositorio oficial.
 
 ---
 
-## 4. Frontend & UX Update (Renovación Visual en Slint & System Tray Multiplataforma)
+## 5. Rework Completo de UI Slint & System Tray Multiplataforma — ⏳ PRÓXIMA FASE (v0.9.x)
 
-### 4.1. Renovación Visual en Slint
-- **Modernización de la Interfaz:**
-  - Rediseñar el tema visual principal, paletas de colores, contraste y tipografía.
-  - Refinar el selector de fuentes, botones, switches y vistas de galería.
-  - Compatibilidad pulida con temas personalizados de la comunidad y coherencia estética en Windows (DWM) y Linux (Wayland).
+Esta fase representará un salto estructural en la interfaz de usuario y la integración con el sistema operativo:
 
-### 4.2. System Tray Multiplataforma (Cierre a Segundo Plano)
-- **Comportamiento "Cerrar a la Bandeja" (Close-to-Tray):**
-  - Interceptar el evento de cierre de ventana (`close-requested` de Slint) para que al pulsar el botón de cerrar la ventana principal se oculte (`hide()`) en lugar de matar el proceso.
-  - El búfer de repetición instantánea en RAM física y la escucha de hotkeys globales (F9 / F10) continúan operando de forma transparente en segundo plano sin interrumpir la grabación del juego.
-- **Implementación Multiplataforma Nativa:**
-  - **Linux (Wayland & X11):** Integración con el estándar `StatusNotifierItem` (SNI sobre D-Bus `org.kde.StatusNotifierItem`), compatible de forma nativa con Niri (waybar / quickshell), Hyprland, KDE Plasma y GNOME (vía AppIndicator).
-  - **Windows (Win32):** Integración mediante `Shell_NotifyIconW` con icono de aplicación `.ico` en el área de notificación (bandeja del sistema de la barra de tareas de Windows 10 y 11).
-- **Menú Contextual e Interacción Rápida:**
-  - **Clic izquierdo:** Restaurar y traer al frente la ventana principal de `sane-rec`.
-  - **Clic derecho (Menú contextual):**
-    - *Mostrar sane-rec*
-    - *Guardar repetición (F10)*
-    - *Iniciar / Detener grabación (F9)*
-    - *Separador*
-    - *Estado del búfer (ej. "Búfer: 45s activo")*
-    - *Salir definitivamente* (cierre total y ordenado del proceso y liberación de recursos).
+- **Rediseño Total de la Interfaz Slint:**
+  - Renovación completa de componentes siguiendo Material Design 3 Expressive, optimizando la fluidez, la legibilidad y la customización visual.
+- **System Tray Multiplataforma Nativo:**
+  - **Linux:** Integración completa con el estándar `StatusNotifierItem` (SNI sobre D-Bus `org.kde.StatusNotifierItem`), compatible con Niri, Waybar, Hyprland, KDE y GNOME.
+  - **Windows:** Integración nativa Win32 mediante `Shell_NotifyIconW` con icono en la bandeja de system tray.
+- **Cierre a Segundo Plano (Close-to-Tray):**
+  - Al cerrar la ventana principal, la aplicación se minimiza de forma transparente a la bandeja del sistema, manteniendo el búfer circular en RAM y la escucha de hotkeys activos sin consumir recursos de renderizado gráfico innecesarios.
+
+---
+
+## 6. Consolidación Estable — 🔮 FUTURO (v1.0.0)
+
+La culminación del desarrollo hacia la versión estable **v1.0.0**:
+
+- **Graduación de Funciones Experimentales:**
+  - Certificación definitiva de todas las características introducidas desde v0.7.x hasta v0.9.x como estables y listas para producción.
+- **Investigación Avanzada Windows Graphics Capture (WGC API):**
+  - Prototipado y evaluación de la API moderna WGC en Windows para la captura nativa por hardware con menor overhead y compatibilidad HDR.
+- **Empaquetado Oficial Comunitario:**
+  - Publicación y mantenimiento de paquetes oficiales en AUR (Arch Linux User Repository) y winget (Windows Package Manager).

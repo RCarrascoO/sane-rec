@@ -112,6 +112,8 @@ export component AppWindow inherits Window {
     callback toggle-benchmark-mode(bool);
     callback toggle-performance-mode(bool);
     callback select-watermark-mode(string);
+    callback open-logs-folder();
+    callback open-github-repo();
     callback set-discord-target-mb(int);
     callback compress-clip-for-discord(string);
     callback change-output-dir(string);
@@ -151,6 +153,7 @@ export component AppWindow inherits Window {
     in-out property <bool> benchmark-mode: false;
     in-out property <bool> performance-mode: false;
     in-out property <string> watermark-mode: "off";
+    in-out property <string> crash-log-path: "";
     in-out property <int> discord-target-mb: 10;
 
     changed performance-mode => {
@@ -4121,6 +4124,85 @@ export component AppWindow inherits Window {
                                     }
                                 }
                             }
+
+                            // Tarjeta 5: Información, soporte, logs y créditos
+                            M3Card {
+                                content-padding: 20px;
+                                card-background: Theme.surface-container-low;
+                                card-radius: Theme.radius-xl;
+                                card-border-width: 0px;
+
+                                VerticalLayout {
+                                    spacing: 10px;
+
+                                    Text {
+                                        text: "Información, soporte y créditos";
+                                        font-size: Theme.font-title-medium;
+                                        font-weight: 700;
+                                        color: Theme.on-surface;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Reproductor integrado: vista previa decodificada a 720p · 60 FPS para mantener el consumo mínimo; no refleja la calidad real del clip.";
+                                        font-size: Theme.font-body-medium;
+                                        color: Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Logs de crasheos: " + (root.crash-log-path == "" ? "sin registros todavía" : root.crash-log-path);
+                                        font-size: Theme.font-body-small;
+                                        font-family: "monospace";
+                                        color: Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: start;
+
+                                        M3Button {
+                                            text: "Abrir carpeta de logs";
+                                            icon-name: "folder";
+                                            variant: "tonal";
+                                            btn-height: 36px;
+                                            btn-padding-h: 16px;
+                                            clicked => { root.open-logs-folder(); }
+                                        }
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Benchmarks y reporte de errores: si la app presenta errores o tirones, activa Modo Benchmark en Ajustes y envía el archivo .benchmark.txt generado al desarrollador.";
+                                        font-size: Theme.font-body-medium;
+                                        color: Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Juegos en Windows: usa modo Sin bordes (Borderless) para evitar bloqueos de DXGI en Pantalla completa exclusiva. Si un juego corre como Administrador, abre sane-rec como Administrador para los atajos globales.";
+                                        font-size: Theme.font-body-medium;
+                                        color: Theme.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: "Creado por RCarrascoO";
+                                            font-size: Theme.font-body-medium;
+                                            color: Theme.on-surface-variant;
+                                            vertical-alignment: center;
+                                        }
+
+                                        M3Button {
+                                            text: "GitHub · RCarrascoO/sane-rec";
+                                            variant: "tonal";
+                                            btn-height: 36px;
+                                            btn-padding-h: 16px;
+                                            clicked => { root.open-github-repo(); }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // SUBTAB 1: CHANGELOG / NOVEDADES
@@ -4707,6 +4789,13 @@ export component AppWindow inherits Window {
                                 root.player-close();
                             }
                         }
+                    }
+
+                    Text {
+                        text: "Vista previa a 720p · 60 FPS (no refleja la calidad real del archivo — usa Abrir externo para verlo en calidad original)";
+                        font-size: Theme.font-body-small;
+                        color: Theme.on-surface-variant;
+                        wrap: word-wrap;
                     }
 
                     Rectangle {
