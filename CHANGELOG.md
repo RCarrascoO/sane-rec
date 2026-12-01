@@ -1,5 +1,10 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.8.9 - 2026-12-01
+- **Higiene en guardado de replays y atajos globales (`src/engine.rs`, `src/main.rs`, `src/ipc.rs`):** Eliminados archivos fantasma de 0 KB y toasts falsos al guardar por atajo global (ahora espera el resultado real de `save_clip()` y avisa si el juego está en *Pantalla completa exclusiva*), más fallback automático con `GetAsyncKeyState` para atajos de teclado en Windows cuando `RegisterHotKey` colisiona con otra app.
+- **Información transparente y soporte (`ui/app_window.slint`, `src/main.rs`):** Aviso de vista previa `720p · 60 FPS` en el modal del reproductor y nueva tarjeta *"Información, soporte y créditos"* en Guía con ruta real de `crash.log` + botón **Abrir carpeta de logs**, instrucciones de `.benchmark.txt`, consejos para juegos en Windows y enlace directo al repositorio de **RCarrascoO** en GitHub.
+- **Roadmap actualizado (`ROADMAP_SANE_REC.md`):** Consolidado el historial hasta `v0.8.9` y definidas las fases `v0.9.x` (rework completo de UI + System Tray) y `v1.0.0`.
+
 ## v0.8.8 - 2026-11-30
 - **Marca de agua de apoyo opcional (`sane-rec`):** Nueva opción 100% opt-in (`Desactivada` por defecto) en Ajustes (`Desactivada` · `Solo Discord` · `Todos los clips` en Windows). Estampa un logo sutil y proporcional (`assets/watermark.png`, sin caja, sombra suave) en la esquina inferior derecha sin afectar `VA-API` ni duplicar marcas en clips de Discord.
 
