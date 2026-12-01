@@ -1,0 +1,32 @@
+// Shared UI data models for sane-rec v0.9.0
+// Immutable contract with src/main.rs (do not rename fields or structs)
+
+export struct ClipEntry {
+    filename: string,
+    file-size: string,
+    date-text: string,
+    duration-text: string,
+    filepath: string,
+    is-discord: bool,
+}
+
+export struct OutputEntry {
+    name: string,
+    description: string,
+    badge: string,
+    resolution: string,
+}
+
+export struct WindowEntry {
+    id: int,
+    title: string,
+    app-id: string,
+    badge: string,
+}
+
+export struct AudioDeviceEntry {
+    name: string,
+    description: string,
+    badge: string,
+    is-default: bool,
+}

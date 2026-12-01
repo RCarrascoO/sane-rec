@@ -18,151 +18,175 @@ export global Theme {
     in-out property <color> custom-outline: #938F99;
     in-out property <float> custom-radius-scale: 1.0;
 
-    // Superficies (Elevación tonal reactiva)
+    // Superficies (Elevación tonal reactiva — PixelOS M3 Expressive + Ore UI 1.21 + Fortnite Discovery)
     out property <color> surface:
         root.performance-mode ? #0E0E10 :
-        root.active-theme == "light" ? #FEF7FF :
+        root.active-theme == "light" ? #FAF6FF :
         root.active-theme == "oled" ? #000000 :
-        root.active-theme == "minecraft" ? #1E1E1F :
-        root.active-theme == "fortnite" ? #091128 :
+        root.active-theme == "minecraft" ? #1B1410 :
+        root.active-theme == "fortnite" ? #061336 :
         root.active-theme == "custom" ? root.custom-surface :
-        #141218;
+        #131118;
 
     out property <color> surface-dim:
         root.performance-mode ? #0B0B0D :
-        root.active-theme == "light" ? #DED8E1 :
+        root.active-theme == "light" ? #E4DCF0 :
         root.active-theme == "oled" ? #000000 :
-        root.active-theme == "minecraft" ? #181819 :
-        root.active-theme == "fortnite" ? #070D20 :
+        root.active-theme == "minecraft" ? #141415 :
+        root.active-theme == "fortnite" ? #040B20 :
         root.active-theme == "custom" ? root.custom-surface.darker(0.08) :
-        #141218;
+        #100E15;
 
     out property <color> surface-container-lowest:
         root.performance-mode ? #09090B :
         root.active-theme == "light" ? #FFFFFF :
         root.active-theme == "oled" ? #000000 :
-        root.active-theme == "minecraft" ? #141415 :
-        root.active-theme == "fortnite" ? #060B1B :
+        root.active-theme == "minecraft" ? #18181A :
+        root.active-theme == "fortnite" ? #040B20 :
         root.active-theme == "custom" ? root.custom-surface.darker(0.18) :
-        #0F0D13;
+        #0D0B12;
 
     out property <color> surface-container-low:
         root.performance-mode ? #141418 :
-        root.active-theme == "light" ? #F7F2FA :
+        root.active-theme == "light" ? #F2ECF9 :
         root.active-theme == "oled" ? #050507 :
-        root.active-theme == "minecraft" ? #262728 :
-        root.active-theme == "fortnite" ? #0F1C3F :
+        root.active-theme == "minecraft" ? #1E1E20 :
+        root.active-theme == "fortnite" ? #071230 :
         root.active-theme == "custom" ? root.custom-surface-container.darker(0.08) :
-        #1D1B20;
+        #1B1822;
 
     out property <color> surface-container:
         root.performance-mode ? #18181D :
-        root.active-theme == "light" ? #F3EDF7 :
-        root.active-theme == "oled" ? #0A0A0E :
-        root.active-theme == "minecraft" ? #313233 :
-        root.active-theme == "fortnite" ? #152654 :
+        root.active-theme == "light" ? #EAE2F3 :
+        root.active-theme == "oled" ? #0D0C12 :
+        root.active-theme == "minecraft" ? #262628 :
+        root.active-theme == "fortnite" ? #142C62 :
         root.active-theme == "custom" ? root.custom-surface-container :
-        #211F26;
+        #211E29;
 
     out property <color> surface-container-high:
         root.performance-mode ? #222228 :
-        root.active-theme == "light" ? #ECE6F0 :
-        root.active-theme == "oled" ? #121218 :
-        root.active-theme == "minecraft" ? #3C3D3E :
-        root.active-theme == "fortnite" ? #1E3570 :
+        root.active-theme == "light" ? #DFD5EC :
+        root.active-theme == "oled" ? #171520 :
+        root.active-theme == "minecraft" ? #313233 :
+        root.active-theme == "fortnite" ? #23468C :
         root.active-theme == "custom" ? root.custom-surface-container.brighter(0.12) :
-        #2B2930;
+        #2C2836;
 
     out property <color> surface-container-highest:
         root.performance-mode ? #2C2C34 :
-        root.active-theme == "light" ? #E6E0E9 :
-        root.active-theme == "oled" ? #1A1A22 :
+        root.active-theme == "light" ? #D2C5E2 :
+        root.active-theme == "oled" ? #232030 :
         root.active-theme == "minecraft" ? #48494A :
-        root.active-theme == "fortnite" ? #284691 :
+        root.active-theme == "fortnite" ? #365EA6 :
         root.active-theme == "custom" ? root.custom-surface-container.brighter(0.24) :
-        #36343B;
+        #373243;
 
     // Primarios
     out property <color> primary:
         root.performance-mode ? #9FB4D9 :
         root.active-theme == "light" ? #6750A4 :
-        root.active-theme == "oled" ? #D0BCFF :
-        root.active-theme == "minecraft" ? #55FF55 :
-        root.active-theme == "fortnite" ? #F7E600 :
+        root.active-theme == "oled" ? #D5C1FF :
+        root.active-theme == "minecraft" ? #7346E8 :
+        root.active-theme == "fortnite" ? #CFE3FF :
         root.active-theme == "custom" ? root.custom-primary :
-        #D0BCFF;
+        #D5C1FF;
 
     out property <color> on-primary:
         root.performance-mode ? #0D131F :
         root.active-theme == "light" ? #FFFFFF :
         root.active-theme == "oled" ? #1E0E4A :
-        root.active-theme == "minecraft" ? #0B2E0B :
-        root.active-theme == "fortnite" ? #08090C :
+        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "fortnite" ? #07132E :
         root.active-theme == "custom" ? root.custom-on-primary :
-        #381E72;
+        #351970;
 
     out property <color> primary-container:
         root.performance-mode ? #243044 :
         root.active-theme == "light" ? #EADDFF :
         root.active-theme == "oled" ? #381E72 :
-        root.active-theme == "minecraft" ? #2D6E1E :
-        root.active-theme == "fortnite" ? #00C8FF :
+        root.active-theme == "minecraft" ? #7346E8 :
+        root.active-theme == "fortnite" ? #CFE3FF :
         root.active-theme == "custom" ? root.custom-primary.darker(0.35) :
-        #4F378B;
+        #4C338A;
 
     out property <color> on-primary-container:
         root.performance-mode ? #E4ECF8 :
         root.active-theme == "light" ? #21005D :
-        root.active-theme == "oled" ? #EADDFF :
-        root.active-theme == "minecraft" ? #D6FFD6 :
-        root.active-theme == "fortnite" ? #051329 :
+        root.active-theme == "oled" ? #ECDCFF :
+        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "fortnite" ? #07132E :
         root.active-theme == "custom" ? root.custom-primary.brighter(0.35) :
-        #EADDFF;
+        #ECDCFF;
 
     // Secundarios
     out property <color> secondary:
         root.active-theme == "light" ? #625B71 :
         root.active-theme == "oled" ? #CCC2DC :
-        root.active-theme == "minecraft" ? #55FF55 :
-        root.active-theme == "fortnite" ? #9D4DFF :
+        root.active-theme == "minecraft" ? #D0D1D4 :
+        root.active-theme == "fortnite" ? #5572A8 :
         root.active-theme == "custom" ? root.custom-primary :
         #CCC2DC;
 
     out property <color> on-secondary:
         root.active-theme == "light" ? #FFFFFF :
         root.active-theme == "oled" ? #231D30 :
-        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "minecraft" ? #1E1E1F :
         root.active-theme == "fortnite" ? #FFFFFF :
         root.active-theme == "custom" ? root.custom-on-primary :
         #332D41;
 
     out property <color> secondary-container:
-        root.active-theme == "light" ? #E8DEF8 :
-        root.active-theme == "oled" ? #332D41 :
-        root.active-theme == "minecraft" ? #2E8B22 :
-        root.active-theme == "fortnite" ? #3D1A78 :
+        root.active-theme == "light" ? #E3D7F4 :
+        root.active-theme == "oled" ? #2E283D :
+        root.active-theme == "minecraft" ? #D0D1D4 :
+        root.active-theme == "fortnite" ? #5572A8 :
         root.active-theme == "custom" ? root.custom-surface-container.brighter(0.18) :
-        #4A4458;
+        #3B344B;
 
     out property <color> on-secondary-container:
         root.active-theme == "light" ? #1D192B :
-        root.active-theme == "oled" ? #E8DEF8 :
-        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "oled" ? #E4DAF5 :
+        root.active-theme == "minecraft" ? #1E1E1F :
         root.active-theme == "fortnite" ? #FFFFFF :
         root.active-theme == "custom" ? root.custom-on-surface :
-        #E8DEF8;
+        #E4DAF5;
 
-    // Terciarios / Estados (Indicadores de búfer activo, alertas suaves)
-    out property <color> tertiary: #EFB8C8;
-    out property <color> on-tertiary: #492532;
-    out property <color> tertiary-container: #633B48;
-    out property <color> on-tertiary-container: #FFD8E4;
+    // Terciarios / Estados (Grabación activa / alertas suaves)
+    out property <color> tertiary:
+        root.active-theme == "light" ? #B3264E :
+        root.active-theme == "minecraft" ? #C32F2F :
+        root.active-theme == "fortnite" ? #FF4D6D :
+        #FFB4C2;
+    out property <color> on-tertiary:
+        root.active-theme == "light" ? #FFFFFF :
+        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "fortnite" ? #FFFFFF :
+        #5B1126;
+    out property <color> tertiary-container:
+        root.active-theme == "light" ? #FFD9E2 :
+        root.active-theme == "minecraft" ? #C32F2F :
+        root.active-theme == "fortnite" ? #8A1E38 :
+        #7A233A;
+    out property <color> on-tertiary-container:
+        root.active-theme == "light" ? #3F0016 :
+        root.active-theme == "minecraft" ? #FFFFFF :
+        root.active-theme == "fortnite" ? #FFDCE3 :
+        #FFD9DF;
 
     // Error / Peligro (Advertencias de hardware como RX 570 / Grabación activa)
-    out property <color> error: #F2B8B5;
-    out property <color> on-error: #601410;
-    out property <color> error-container: #8C1D18;
-    out property <color> on-error-container: #F9DEDC;
+    out property <color> error:
+        root.active-theme == "minecraft" ? #C32F2F :
+        #F2B8B5;
+    out property <color> on-error:
+        root.active-theme == "minecraft" ? #FFFFFF :
+        #601410;
+    out property <color> error-container:
+        root.active-theme == "minecraft" ? #9E2424 :
+        #8C1D18;
+    out property <color> on-error-container:
+        root.active-theme == "minecraft" ? #FFFFFF :
+        #F9DEDC;
 
     // Textos y Bordes
     out property <color> on-surface:
