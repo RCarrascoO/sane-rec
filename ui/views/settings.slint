@@ -1,0 +1,448 @@
+// sane-rec v0.9.0 — Ajustes 1:1 Master Blueprint HTML v4
+// Grupos Android 16 Split-Corner (.a16-group / .a16-row) + primitivos v4_ui
+import { Theme } from "../theme.slint";
+import { M3InputField } from "../components.slint";
+import { V4Switch, V4ConnBtn, V4PillBtn, V4A16Row } from "../v4_ui.slint";
+import { ScrollView } from "std-widgets.slint";
+
+struct Opt { label: string, value: string }
+
+// Fila compacta: título + subtítulo a la izquierda, controles a la derecha.
+component SRow inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> sub: "";
+    spacing: 10px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 1px;
+        Text { text: root.title; font-size: 13px; font-weight: 600; color: Theme.on-surface; overflow: elide; }
+        if root.sub != "": Text { text: root.sub; font-size: 11px; color: Theme.on-surface-variant; overflow: elide; }
+    }
+    @children
+}
+
+// Línea de control del encoder custom: etiqueta fija + controles.
+component OptLine inherits HorizontalLayout {
+    in property <string> label: "";
+    spacing: 8px;
+    Text { width: 72px; text: root.label; font-size: 11px; font-weight: 600; color: Theme.on-surface-variant; vertical-alignment: center; }
+    @children
+}
+
+// Grupo conectado de opciones etiqueta/valor.
+component ConnGroup inherits HorizontalLayout {
+    in property <[Opt]> options: [];
+    in property <string> selected: "";
+    callback picked(string);
+    spacing: 3px;
+    for o[i] in root.options: V4ConnBtn {
+        text: o.label;
+        active: root.selected == o.value;
+        is-first: i == 0;
+        is-last: i == root.options.length - 1;
+        clicked => { root.picked(o.value); }
+    }
+}
+
+// Grupo conectado de opciones de texto.
+component ConnString inherits HorizontalLayout {
+    in property <[string]> options: [];
+    in property <string> selected: "";
+    callback picked(string);
+    spacing: 3px;
+    for o[i] in root.options: V4ConnBtn {
+        text: o;
+        active: root.selected == o;
+        is-first: i == 0;
+        is-last: i == root.options.length - 1;
+        clicked => { root.picked(o); }
+    }
+}
+
+// Grupo conectado de opciones numéricas (MB / CRF).
+component ConnInt inherits HorizontalLayout {
+    in property <[int]> options: [];
+    in property <int> selected: 0;
+    in property <string> suffix: "";
+    callback picked(int);
+    spacing: 3px;
+    for o[i] in root.options: V4ConnBtn {
+        text: "" + o + root.suffix;
+        active: root.selected == o;
+        is-first: i == 0;
+        is-last: i == root.options.length - 1;
+        clicked => { root.picked(o); }
+    }
+}
+
+// Swatch compacto de tema: puntito de color + etiqueta.
+component ThemeSwatch inherits Rectangle {
+    in property <string> label: "";
+    in property <color> dot: #FFFFFF;
+    in property <bool> active: false;
+    callback picked();
+    width: self.preferred-width;
+    horizontal-stretch: 0;
+    height: 28px;
+    border-radius: Theme.r-btn;
+    background: root.active ? Theme.primary-container : Theme.v4-surf-high;
+    border-width: root.active ? 2px : Theme.v4-border-btn-w;
+    border-color: root.active ? Theme.primary : Theme.v4-border-btn;
+    HorizontalLayout {
+        padding-left: 9px; padding-right: 10px; spacing: 6px; alignment: center;
+        Rectangle {
+            y: Math.floor((parent.height - self.height) / 2px) * 1px;
+            width: 9px; height: 9px; border-radius: 5px;
+            background: root.dot; border-width: 1px; border-color: #FFFFFF40;
+        }
+        Text {
+            text: root.label; font-size: 10px; font-weight: 700;
+            color: root.active ? Theme.on-primary-container : (Theme.is-minecraft ? #1E1E1F : Theme.on-surface);
+            vertical-alignment: center;
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.picked(); } }
+}
+
+export component SettingsView inherits Rectangle {
+    in property <bool> is-compact: false;
+    in property <bool> is-windows: false;
+    in-out property <int> settings-tab: 0;
+    in-out property <string> active-theme: "dark";
+    in-out property <[string]> community-themes-list: [];
+    in-out property <string> selected-community-theme: "";
+    in-out property <string> output-path: "";
+    in-out property <bool> dual-clip: false;
+    in-out property <int> discord-target-mb: 10;
+    in-out property <string> watermark-mode: "off";
+    in-out property <string> shortcut-save: "F10";
+    in-out property <string> shortcut-record: "F9";
+    in-out property <string> custom-save-text: "F10";
+    in-out property <string> custom-record-text: "F9";
+    in-out property <string> quality-tier: "low";
+    in-out property <string> active-profile: "sane-safe";
+    in-out property <bool> custom-section-expanded: false;
+    in-out property <string> custom-codec: "libx264";
+    in-out property <string> custom-preset: "ultrafast";
+    in-out property <int> custom-crf: 23;
+    in-out property <int> max-memory-mb: 150;
+    in-out property <[string]> available-profiles-list: [];
+    in-out property <string> selected-profile-name: "";
+    in-out property <string> active-system-profile: "";
+    in-out property <bool> performance-mode: false;
+    in-out property <bool> benchmark-mode: false;
+    in-out property <string> app-version: "v0.9.0";
+    in-out property <bool> has-update: false;
+    in-out property <string> update-version: "";
+    in-out property <bool> is-updating: false;
+    in-out property <string> update-release-notes: "";
+    in-out property <string> crash-log-path: "";
+    in-out property <string> backend-title: "Wayland / niri";
+    in-out property <string> backend-subtitle: "";
+
+    callback select-theme(string);
+    callback select-community-theme(string);
+    callback select-output-dir();
+    callback open-output-folder();
+    callback toggle-dual-clip(bool);
+    callback set-discord-target-mb(int);
+    callback select-watermark-mode(string);
+    callback update-shortcuts(string, string);
+    callback set-quality-tier(string);
+    callback select-profile(string);
+    callback set-custom-codec(string);
+    callback set-custom-preset(string);
+    callback set-custom-crf(int);
+    callback set-custom-max-ram(int);
+    callback save-hardware-profile(string);
+    callback load-hardware-profile(string);
+    callback load-system-profile(string);
+    callback export-hardware-profile(string);
+    callback import-hardware-profile();
+    callback refresh-hardware-profiles();
+    callback toggle-performance-mode(bool);
+    callback toggle-benchmark-mode(bool);
+    callback trigger-update();
+    callback open-logs-folder();
+    callback open-github-repo();
+
+    sv := ScrollView {
+        width: 100%; height: 100%;
+        content-width: self.visible-width;
+        content-height: content.preferred-height + 20px;
+
+        content := VerticalLayout {
+            width: sv.visible-width;
+            padding-top: 4px; padding-left: 20px; padding-right: 20px; padding-bottom: 16px;
+            spacing: 10px;
+
+            // Barra superior conectada (.m3-conn)
+            HorizontalLayout {
+                spacing: 3px;
+                V4ConnBtn { text: "General y temas"; active: root.settings-tab == 0; is-first: true; clicked => { root.settings-tab = 0; } }
+                V4ConnBtn { text: "Calidad y benchmarks"; active: root.settings-tab == 1; clicked => { root.settings-tab = 1; } }
+                V4ConnBtn { text: "Sistema y soporte"; active: root.settings-tab == 2; is-last: true; clicked => { root.settings-tab = 2; } }
+            }
+
+            // TAB 0 — General y temas
+            if root.settings-tab == 0: VerticalLayout {
+                spacing: 10px;
+
+                VerticalLayout {
+                    spacing: 3px;
+
+                    V4A16Row {
+                        is-first: true;
+                        SRow { title: "Carpeta de guardado"; sub: root.output-path;
+                            V4PillBtn { variant: "tonal"; text: "Cambiar"; clicked => { root.select-output-dir(); } }
+                            V4PillBtn { variant: "ghost"; text: "Abrir"; clicked => { root.open-output-folder(); } }
+                        }
+                    }
+
+                    V4A16Row {
+                        VerticalLayout {
+                            spacing: 6px;
+                            SRow { title: "Atajos globales (teclado o mouse)"; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Guardar clip:"; font-size: 11px; color: Theme.on-surface-variant; vertical-alignment: center; }
+                                M3InputField { width: 96px; height: 30px; icon-name: ""; text <=> root.custom-save-text; }
+                                Text { text: "Grabar:"; font-size: 11px; color: Theme.on-surface-variant; vertical-alignment: center; }
+                                M3InputField { width: 96px; height: 30px; icon-name: ""; text <=> root.custom-record-text; }
+                                Rectangle { horizontal-stretch: 1; }
+                                V4PillBtn { width: 84px; horizontal-stretch: 0; variant: "tonal"; text: "Aplicar"; clicked => { root.update-shortcuts(root.custom-save-text, root.custom-record-text); } }
+                            }
+                        }
+                    }
+
+                    V4A16Row {
+                        SRow { title: "Copia automática para Discord"; sub: "Copia comprimida <10 MB lista para pegar";
+                            V4Switch { checked: root.dual-clip; toggled(v) => { root.dual-clip = v; root.toggle-dual-clip(v); } }
+                            ConnInt { width: 132px; options: [8, 10, 25]; suffix: " MB"; selected: root.discord-target-mb; picked(v) => { root.discord-target-mb = v; root.set-discord-target-mb(v); } }
+                        }
+                    }
+
+                    V4A16Row {
+                        is-last: true;
+                        SRow { title: "Marca de agua de apoyo"; sub: "Opcional · No / Solo Discord / Todos";
+                            ConnGroup { width: 190px; selected: root.watermark-mode; options: [{ label: "No", value: "off" }, { label: "Discord", value: "discord" }, { label: "Todos", value: "all" }]; picked(v) => { root.watermark-mode = v; root.select-watermark-mode(v); } }
+                        }
+                    }
+                }
+
+                V4A16Row {
+                    is-first: true;
+                    is-last: true;
+                    VerticalLayout {
+                        spacing: 8px;
+                        SRow {
+                            title: "Temas visuales y comunidad";
+                            sub: "Cambia entre modo Día / Noche para Pixel y RutaAhorro";
+                            ConnGroup {
+                                width: 146px;
+                                selected: Theme.is-light-mode ? "day" : "night";
+                                options: [{ label: "Noche", value: "night" }, { label: "Día", value: "day" }];
+                                picked(v) => {
+                                    if (v == "day") {
+                                        if (root.active-theme == "rutaahorro-dark" || root.active-theme == "rutaahorro") {
+                                            root.active-theme = "rutaahorro"; Theme.active-theme = "rutaahorro"; root.select-theme("rutaahorro");
+                                        } else {
+                                            root.active-theme = "light"; Theme.active-theme = "light"; root.select-theme("light");
+                                        }
+                                    } else {
+                                        if (root.active-theme == "rutaahorro" || root.active-theme == "rutaahorro-dark") {
+                                            root.active-theme = "rutaahorro-dark"; Theme.active-theme = "rutaahorro-dark"; root.select-theme("rutaahorro-dark");
+                                        } else {
+                                            root.active-theme = "dark"; Theme.active-theme = "dark"; root.select-theme("dark");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Flickable {
+                            height: 28px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                ThemeSwatch {
+                                    label: "Pixel";
+                                    dot: Theme.is-light-mode ? #6750A4 : #D5C1FF;
+                                    active: root.active-theme == "dark" || root.active-theme == "light";
+                                    picked => {
+                                        if (Theme.is-light-mode) {
+                                            root.active-theme = "light"; Theme.active-theme = "light"; root.select-theme("light");
+                                        } else {
+                                            root.active-theme = "dark"; Theme.active-theme = "dark"; root.select-theme("dark");
+                                        }
+                                    }
+                                }
+                                ThemeSwatch { label: "OLED"; dot: #000000; active: root.active-theme == "oled"; picked => { root.active-theme = "oled"; Theme.active-theme = "oled"; root.select-theme("oled"); } }
+                                ThemeSwatch { label: "Minecraft Ore UI"; dot: #3C8527; active: root.active-theme == "minecraft"; picked => { root.active-theme = "minecraft"; Theme.active-theme = "minecraft"; root.select-theme("minecraft"); } }
+                                ThemeSwatch { label: "Fortnite Discovery"; dot: #CFE3FF; active: root.active-theme == "fortnite"; picked => { root.active-theme = "fortnite"; Theme.active-theme = "fortnite"; root.select-theme("fortnite"); } }
+                                ThemeSwatch {
+                                    label: "RutaAhorro";
+                                    dot: #5E7250;
+                                    active: root.active-theme == "rutaahorro" || root.active-theme == "rutaahorro-dark";
+                                    picked => {
+                                        if (Theme.is-light-mode) {
+                                            root.active-theme = "rutaahorro"; Theme.active-theme = "rutaahorro"; root.select-theme("rutaahorro");
+                                        } else {
+                                            root.active-theme = "rutaahorro-dark"; Theme.active-theme = "rutaahorro-dark"; root.select-theme("rutaahorro-dark");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.community-themes-list.length > 0: Flickable {
+                            height: 30px;
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 6px;
+                                for t-name in root.community-themes-list: V4PillBtn {
+                                    width: self.preferred-width;
+                                    horizontal-stretch: 0;
+                                    text: t-name;
+                                    variant: root.selected-community-theme == t-name ? "primary" : "tonal";
+                                    clicked => { root.selected-community-theme = t-name; root.active-theme = "custom"; Theme.active-theme = "custom"; root.select-community-theme(t-name); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // TAB 1 — Calidad y benchmarks
+            if root.settings-tab == 1: VerticalLayout {
+                spacing: 10px;
+
+                VerticalLayout {
+                    spacing: 3px;
+
+                    V4A16Row {
+                        is-first: true;
+                        SRow {
+                            title: "Calidad de video";
+                            sub: root.quality-tier == "high" ? "Alta · CRF 18 (CPU) / QP 18 (VA-API) / CQ 19 (NVENC) · Máxima nitidez" :
+                                 root.quality-tier == "medium" ? "Media · CRF 20 (CPU) / QP 20 (VA-API) / CQ 21 (NVENC) · Balance nitidez/peso" :
+                                 "Ligera · CRF 23 (CPU) / QP 22 (VA-API) / CQ 23 (NVENC) · Menor peso y máxima fluidez";
+                            ConnGroup { width: 210px; selected: root.quality-tier; options: [{ label: "Ligera", value: "low" }, { label: "Media", value: "medium" }, { label: "Alta", value: "high" }]; picked(v) => { root.quality-tier = v; root.set-quality-tier(v); } }
+                        }
+                    }
+
+                    V4A16Row {
+                        VerticalLayout {
+                            spacing: 8px;
+                            SRow {
+                                title: "Perfil de codificación (estabilidad / hardware)";
+                                sub: root.active-profile == "sane-safe" ? "Sane Safe (CPU x264) · Sin riesgo de GPU freeze · Ideal Polaris / Linux" :
+                                     root.active-profile == "amd-vaapi" ? "AMD Hardware (VA-API Zero B-Frames / AMF) · ~3% CPU · RX 570/580 y RDNA" :
+                                     root.active-profile == "nvidia-nvenc" ? "NVIDIA Hardware (NVENC) · Aceleración por hardware GeForce" :
+                                     root.active-profile == "intel-qsv" ? "Intel Hardware (QuickSync) · UHD Graphics / Iris / Arc" :
+                                     "Personalizado · Ajustes interactivos de códec, preset, CRF y límite de RAM";
+                            }
+                            ConnGroup {
+                                selected: root.active-profile;
+                                options: [
+                                    { label: "CPU (Sane Safe)", value: "sane-safe" },
+                                    { label: "AMD (VA-API/AMF)", value: "amd-vaapi" },
+                                    { label: "NVIDIA (NVENC)", value: "nvidia-nvenc" },
+                                    { label: "Intel (QSV)", value: "intel-qsv" },
+                                    { label: "Personalizado", value: "custom" }
+                                ];
+                                picked(v) => { root.active-profile = v; root.custom-section-expanded = v == "custom"; root.select-profile(v); }
+                            }
+                        }
+                    }
+
+                    V4A16Row {
+                        is-last: true;
+                        SRow { title: "Modo Rendimiento (0% GPU en UI)"; sub: "Renderizado por software mientras juegas";
+                            V4Switch { checked: root.performance-mode; toggled(v) => { root.performance-mode = v; Theme.performance-mode = v; root.toggle-performance-mode(v); } }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 3px;
+
+                    V4A16Row {
+                        is-first: true;
+                        VerticalLayout {
+                            spacing: 8px;
+                            SRow { title: "Encoder custom y Perfiles de hardware"; sub: root.custom-codec + " · CRF " + root.custom-crf + " · Máx " + root.max-memory-mb + " MB";
+                                V4PillBtn { variant: root.custom-section-expanded ? "tonal" : "primary"; text: root.custom-section-expanded ? "Ocultar" : "Configurar"; clicked => { root.custom-section-expanded = !root.custom-section-expanded; } }
+                            }
+                            if root.custom-section-expanded: VerticalLayout {
+                                spacing: 6px;
+                                OptLine { label: "Códec"; ConnString { horizontal-stretch: 1; options: ["libx264", "hevc_nvenc", "h264_amf", "h264_qsv"]; selected: root.custom-codec; picked(v) => { root.custom-codec = v; root.set-custom-codec(v); } } }
+                                OptLine { label: "Preset"; ConnString { horizontal-stretch: 1; options: ["ultrafast", "veryfast", "fast"]; selected: root.custom-preset; picked(v) => { root.custom-preset = v; root.set-custom-preset(v); } } }
+                                OptLine { label: "CRF"; ConnInt { horizontal-stretch: 1; options: [18, 23, 28]; selected: root.custom-crf; picked(v) => { root.custom-crf = v; root.set-custom-crf(v); } } }
+                                OptLine { label: "RAM"; ConnInt { horizontal-stretch: 1; options: [100, 150, 250, 500]; suffix: " MB"; selected: root.max-memory-mb; picked(v) => { root.max-memory-mb = v; root.set-custom-max-ram(v); } } }
+                                OptLine { label: "Sistema"; V4PillBtn { variant: "tonal"; text: "Pavilion-Gaming-Celsius"; clicked => { root.load-system-profile("Pavilion-Gaming-Celsius"); } } }
+                                OptLine { label: "Perfiles";
+                                    Flickable { horizontal-stretch: 1; height: 30px;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            for p-name in root.available-profiles-list: V4PillBtn {
+                                                text: p-name;
+                                                variant: (root.selected-profile-name == p-name || root.active-system-profile == p-name) ? "primary" : "tonal";
+                                                clicked => { root.selected-profile-name = p-name; root.load-hardware-profile(p-name); }
+                                            }
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    M3InputField { horizontal-stretch: 1; height: 30px; icon-name: ""; placeholder: "Nombre del perfil"; text <=> root.selected-profile-name; }
+                                    V4PillBtn { variant: "primary"; text: "Guardar"; enabled: root.selected-profile-name != ""; clicked => { root.save-hardware-profile(root.selected-profile-name); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    V4PillBtn { text: "Importar"; clicked => { root.import-hardware-profile(); } }
+                                    V4PillBtn { text: "Exportar"; enabled: root.selected-profile-name != ""; clicked => { root.export-hardware-profile(root.selected-profile-name); } }
+                                    V4PillBtn { text: "Actualizar"; clicked => { root.refresh-hardware-profiles(); } }
+                                }
+                            }
+                        }
+                    }
+
+                    V4A16Row {
+                        is-last: true;
+                        SRow { title: "Modo Benchmark (.benchmark.txt)"; sub: "Crea un informe forense junto a cada MP4 para comparar CPU vs GPU o reportar bugs";
+                            V4Switch { checked: root.benchmark-mode; toggled(v) => { root.benchmark-mode = v; root.toggle-benchmark-mode(v); } }
+                        }
+                    }
+                }
+            }
+
+            // TAB 2 — Sistema y soporte
+            if root.settings-tab == 2: VerticalLayout {
+                spacing: 3px;
+
+                V4A16Row {
+                    is-first: true;
+                    row-bg: Theme.hero-bg;
+                    SRow { title: "sane-rec " + root.app-version + (root.has-update ? " · Actualización opcional (" + root.update-version + ")" : " · Al día"); sub: "Nunca te interrumpe al jugar";
+                        V4PillBtn { variant: "primary"; enabled: !root.is-updating; text: root.is-updating ? "Actualizando..." : (root.has-update ? "Actualizar" : "Buscar"); clicked => { root.trigger-update(); } }
+                    }
+                }
+
+                V4A16Row {
+                    SRow { title: "Registros de diagnóstico"; sub: root.crash-log-path;
+                        V4PillBtn { variant: "tonal"; text: "Abrir logs"; clicked => { root.open-logs-folder(); } }
+                    }
+                }
+
+                V4A16Row {
+                    SRow { title: "Consejo para juegos en Windows"; sub: "Usa Ventana sin bordes (Borderless) y ejecuta como Administrador si un anti-cheat bloquea atajos."; }
+                }
+
+                V4A16Row {
+                    is-last: true;
+                    SRow { title: "Creado por RCarrascoO"; sub: "Software libre · CPU-First · Código abierto en GitHub · " + root.backend-title;
+                        V4PillBtn { variant: "tonal"; text: "GitHub"; clicked => { root.open-github-repo(); } }
+                    }
+                }
+            }
+        }
+    }
+}

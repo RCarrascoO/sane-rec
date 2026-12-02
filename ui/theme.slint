@@ -1,5 +1,6 @@
 // Material Design 3 (M3 Expressive) Theme Tokens for sane-rec
 // Google Pixel UI - Android 15/16 Material You Expressive Dark Theme
+import "../assets/fonts/Fraunces-Bold.ttf";
 
 export global Theme {
     in-out property <bool> performance-mode: false;
@@ -8,6 +9,9 @@ export global Theme {
     in-out property <string> active-theme: "dark";
     out property <bool> is-minecraft: root.active-theme == "minecraft";
     out property <bool> is-fortnite: root.active-theme == "fortnite";
+    out property <bool> is-rutaahorro: root.active-theme == "rutaahorro" || root.active-theme == "rutaahorro-dark";
+    out property <bool> is-rutaahorro-dark: root.active-theme == "rutaahorro-dark";
+    out property <bool> is-light-mode: root.active-theme == "light" || root.active-theme == "rutaahorro";
 
     // Propiedades inyectables para temas comunitarios ("custom")
     in-out property <color> custom-surface: #141218;
@@ -18,10 +22,12 @@ export global Theme {
     in-out property <color> custom-outline: #938F99;
     in-out property <float> custom-radius-scale: 1.0;
 
-    // Superficies (Elevación tonal reactiva — PixelOS M3 Expressive + Ore UI 1.21 + Fortnite Discovery)
+    // Superficies (Elevación tonal reactiva — PixelOS M3 Expressive + Ore UI 1.21 + Fortnite + RutaAhorro)
     out property <color> surface:
         root.performance-mode ? #0E0E10 :
         root.active-theme == "light" ? #FAF6FF :
+        root.active-theme == "rutaahorro" ? #FDFBF7 :
+        root.active-theme == "rutaahorro-dark" ? #161A14 :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #1B1410 :
         root.active-theme == "fortnite" ? #061336 :
@@ -31,6 +37,8 @@ export global Theme {
     out property <color> surface-dim:
         root.performance-mode ? #0B0B0D :
         root.active-theme == "light" ? #E4DCF0 :
+        root.active-theme == "rutaahorro" ? #EBE5DB :
+        root.active-theme == "rutaahorro-dark" ? #11140F :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #141415 :
         root.active-theme == "fortnite" ? #040B20 :
@@ -40,6 +48,8 @@ export global Theme {
     out property <color> surface-container-lowest:
         root.performance-mode ? #09090B :
         root.active-theme == "light" ? #FFFFFF :
+        root.active-theme == "rutaahorro" ? #FFFFFF :
+        root.active-theme == "rutaahorro-dark" ? #0F120E :
         root.active-theme == "oled" ? #000000 :
         root.active-theme == "minecraft" ? #18181A :
         root.active-theme == "fortnite" ? #040B20 :
@@ -49,6 +59,8 @@ export global Theme {
     out property <color> surface-container-low:
         root.performance-mode ? #141418 :
         root.active-theme == "light" ? #F2ECF9 :
+        root.active-theme == "rutaahorro" ? #F2EFE9 :
+        root.active-theme == "rutaahorro-dark" ? #121610 :
         root.active-theme == "oled" ? #050507 :
         root.active-theme == "minecraft" ? #1E1E20 :
         root.active-theme == "fortnite" ? #071230 :
@@ -58,6 +70,8 @@ export global Theme {
     out property <color> surface-container:
         root.performance-mode ? #18181D :
         root.active-theme == "light" ? #EAE2F3 :
+        root.active-theme == "rutaahorro" ? #FFFFFF :
+        root.active-theme == "rutaahorro-dark" ? #1E241C :
         root.active-theme == "oled" ? #0D0C12 :
         root.active-theme == "minecraft" ? #262628 :
         root.active-theme == "fortnite" ? #142C62 :
@@ -67,6 +81,8 @@ export global Theme {
     out property <color> surface-container-high:
         root.performance-mode ? #222228 :
         root.active-theme == "light" ? #DFD5EC :
+        root.active-theme == "rutaahorro" ? #EBE5DB :
+        root.active-theme == "rutaahorro-dark" ? #283024 :
         root.active-theme == "oled" ? #171520 :
         root.active-theme == "minecraft" ? #313233 :
         root.active-theme == "fortnite" ? #23468C :
@@ -76,6 +92,8 @@ export global Theme {
     out property <color> surface-container-highest:
         root.performance-mode ? #2C2C34 :
         root.active-theme == "light" ? #D2C5E2 :
+        root.active-theme == "rutaahorro" ? #DFD7CA :
+        root.active-theme == "rutaahorro-dark" ? #333D2E :
         root.active-theme == "oled" ? #232030 :
         root.active-theme == "minecraft" ? #48494A :
         root.active-theme == "fortnite" ? #365EA6 :
@@ -86,6 +104,8 @@ export global Theme {
     out property <color> primary:
         root.performance-mode ? #9FB4D9 :
         root.active-theme == "light" ? #6750A4 :
+        root.active-theme == "rutaahorro" ? #5E7250 :
+        root.active-theme == "rutaahorro-dark" ? #7C9869 :
         root.active-theme == "oled" ? #D5C1FF :
         root.active-theme == "minecraft" ? #7346E8 :
         root.active-theme == "fortnite" ? #CFE3FF :
@@ -95,6 +115,8 @@ export global Theme {
     out property <color> on-primary:
         root.performance-mode ? #0D131F :
         root.active-theme == "light" ? #FFFFFF :
+        root.active-theme == "rutaahorro" ? #FFFFFF :
+        root.active-theme == "rutaahorro-dark" ? #121710 :
         root.active-theme == "oled" ? #1E0E4A :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #07132E :
@@ -104,6 +126,8 @@ export global Theme {
     out property <color> primary-container:
         root.performance-mode ? #243044 :
         root.active-theme == "light" ? #EADDFF :
+        root.active-theme == "rutaahorro" ? #5E7250 :
+        root.active-theme == "rutaahorro-dark" ? #3B4A32 :
         root.active-theme == "oled" ? #381E72 :
         root.active-theme == "minecraft" ? #7346E8 :
         root.active-theme == "fortnite" ? #CFE3FF :
@@ -113,6 +137,8 @@ export global Theme {
     out property <color> on-primary-container:
         root.performance-mode ? #E4ECF8 :
         root.active-theme == "light" ? #21005D :
+        root.active-theme == "rutaahorro" ? #FFFFFF :
+        root.active-theme == "rutaahorro-dark" ? #E7EFE3 :
         root.active-theme == "oled" ? #ECDCFF :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #07132E :
@@ -122,6 +148,8 @@ export global Theme {
     // Secundarios
     out property <color> secondary:
         root.active-theme == "light" ? #625B71 :
+        root.active-theme == "rutaahorro" ? #D4A373 :
+        root.active-theme == "rutaahorro-dark" ? #D4A373 :
         root.active-theme == "oled" ? #CCC2DC :
         root.active-theme == "minecraft" ? #D0D1D4 :
         root.active-theme == "fortnite" ? #5572A8 :
@@ -130,6 +158,8 @@ export global Theme {
 
     out property <color> on-secondary:
         root.active-theme == "light" ? #FFFFFF :
+        root.active-theme == "rutaahorro" ? #2A3324 :
+        root.active-theme == "rutaahorro-dark" ? #1C1610 :
         root.active-theme == "oled" ? #231D30 :
         root.active-theme == "minecraft" ? #1E1E1F :
         root.active-theme == "fortnite" ? #FFFFFF :
@@ -138,6 +168,8 @@ export global Theme {
 
     out property <color> secondary-container:
         root.active-theme == "light" ? #E3D7F4 :
+        root.active-theme == "rutaahorro" ? #F4E8DB :
+        root.active-theme == "rutaahorro-dark" ? #382E24 :
         root.active-theme == "oled" ? #2E283D :
         root.active-theme == "minecraft" ? #D0D1D4 :
         root.active-theme == "fortnite" ? #5572A8 :
@@ -146,6 +178,8 @@ export global Theme {
 
     out property <color> on-secondary-container:
         root.active-theme == "light" ? #1D192B :
+        root.active-theme == "rutaahorro" ? #2A3324 :
+        root.active-theme == "rutaahorro-dark" ? #F4E8DB :
         root.active-theme == "oled" ? #E4DAF5 :
         root.active-theme == "minecraft" ? #1E1E1F :
         root.active-theme == "fortnite" ? #FFFFFF :
@@ -155,21 +189,29 @@ export global Theme {
     // Terciarios / Estados (Grabación activa / alertas suaves)
     out property <color> tertiary:
         root.active-theme == "light" ? #B3264E :
+        root.active-theme == "rutaahorro" ? #B93826 :
+        root.active-theme == "rutaahorro-dark" ? #E06D58 :
         root.active-theme == "minecraft" ? #C32F2F :
         root.active-theme == "fortnite" ? #FF4D6D :
         #FFB4C2;
     out property <color> on-tertiary:
         root.active-theme == "light" ? #FFFFFF :
+        root.active-theme == "rutaahorro" ? #FFFFFF :
+        root.active-theme == "rutaahorro-dark" ? #1F0D0A :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #FFFFFF :
         #5B1126;
     out property <color> tertiary-container:
         root.active-theme == "light" ? #FFD9E2 :
+        root.active-theme == "rutaahorro" ? #F5E8E6 :
+        root.active-theme == "rutaahorro-dark" ? #4A221C :
         root.active-theme == "minecraft" ? #C32F2F :
         root.active-theme == "fortnite" ? #8A1E38 :
         #7A233A;
     out property <color> on-tertiary-container:
         root.active-theme == "light" ? #3F0016 :
+        root.active-theme == "rutaahorro" ? #7A2014 :
+        root.active-theme == "rutaahorro-dark" ? #FADAD5 :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #FFDCE3 :
         #FFD9DF;
@@ -192,6 +234,8 @@ export global Theme {
     out property <color> on-surface:
         root.performance-mode ? #E8E8EC :
         root.active-theme == "light" ? #1D1B20 :
+        root.active-theme == "rutaahorro" ? #2A3324 :
+        root.active-theme == "rutaahorro-dark" ? #F2EFE9 :
         root.active-theme == "oled" ? #FFFFFF :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #FFFFFF :
@@ -200,6 +244,8 @@ export global Theme {
 
     out property <color> on-surface-variant:
         root.active-theme == "light" ? #49454F :
+        root.active-theme == "rutaahorro" ? #545E4C :
+        root.active-theme == "rutaahorro-dark" ? #B4BDB0 :
         root.active-theme == "oled" ? #B8B2C0 :
         root.active-theme == "minecraft" ? #C6C6C6 :
         root.active-theme == "fortnite" ? #A6C8FF :
@@ -209,6 +255,8 @@ export global Theme {
     out property <color> outline:
         root.performance-mode ? #6E6E78 :
         root.active-theme == "light" ? #79747E :
+        root.active-theme == "rutaahorro" ? #C4BCB0 :
+        root.active-theme == "rutaahorro-dark" ? #4A5445 :
         root.active-theme == "oled" ? #524E5A :
         root.active-theme == "minecraft" ? #8B8B8B :
         root.active-theme == "fortnite" ? #00D2FF :
@@ -217,6 +265,8 @@ export global Theme {
 
     out property <color> outline-variant:
         root.active-theme == "light" ? #CAC4D0 :
+        root.active-theme == "rutaahorro" ? #E2DBD2 :
+        root.active-theme == "rutaahorro-dark" ? #2F382B :
         root.active-theme == "oled" ? #222028 :
         root.active-theme == "minecraft" ? #555555 :
         root.active-theme == "fortnite" ? #234B8C :
@@ -273,16 +323,22 @@ export global Theme {
     // Mint (Tile activo de audio + Live pill del HTML v4)
     out property <color> mint:
         root.active-theme == "light" ? #146C43 :
+        root.active-theme == "rutaahorro" ? #5E7250 :
+        root.active-theme == "rutaahorro-dark" ? #84A96E :
         root.active-theme == "minecraft" ? #3C8527 :
         root.active-theme == "fortnite" ? #4DF3A3 :
         #A6F2C5;
     out property <color> mint-container:
         root.active-theme == "light" ? #CBEFD9 :
+        root.active-theme == "rutaahorro" ? #E7EFE3 :
+        root.active-theme == "rutaahorro-dark" ? #22301E :
         root.active-theme == "minecraft" ? #3C8527 :
         root.active-theme == "fortnite" ? #165248CC :
         #1A3D2E;
     out property <color> on-mint-container:
         root.active-theme == "light" ? #0A3622 :
+        root.active-theme == "rutaahorro" ? #2A3324 :
+        root.active-theme == "rutaahorro-dark" ? #DCE9D4 :
         root.active-theme == "minecraft" ? #FFFFFF :
         root.active-theme == "fortnite" ? #D8FFEC :
         #BFF8D5;
@@ -292,6 +348,8 @@ export global Theme {
         root.performance-mode ? #1B1826 :
         root.active-theme == "oled" ? @linear-gradient(145deg, #1B132E 0%, #0B0912 100%) :
         root.active-theme == "light" ? @linear-gradient(145deg, #E8DCFF 0%, #EFE7FA 100%) :
+        root.active-theme == "rutaahorro" ? @linear-gradient(135deg, #5E7250 0%, #4A5A3F 100%) :
+        root.active-theme == "rutaahorro-dark" ? @linear-gradient(135deg, #35452D 0%, #24301E 100%) :
         root.active-theme == "minecraft" ? #222224ED :
         root.active-theme == "fortnite" ? @linear-gradient(135deg, #22489ADB 0%, #102452DB 100%) :
         @linear-gradient(145deg, #2B2142 0%, #211B31 100%);
@@ -300,6 +358,8 @@ export global Theme {
         root.performance-mode ? #18181D :
         root.active-theme == "oled" ? @linear-gradient(125deg, #171224 0%, #0C0B10 100%) :
         root.active-theme == "light" ? @linear-gradient(125deg, #EDE4FA 0%, #F5EFFB 100%) :
+        root.active-theme == "rutaahorro" ? @linear-gradient(125deg, #F4E8DB 0%, #FFFFFF 100%) :
+        root.active-theme == "rutaahorro-dark" ? @linear-gradient(125deg, #2B2620 0%, #1E241C 100%) :
         root.active-theme == "minecraft" ? #222224ED :
         root.active-theme == "fortnite" ? @linear-gradient(135deg, #1C3C82D1 0%, #0F204ADB 100%) :
         @linear-gradient(125deg, #272136 0%, #1F1C29 65%, #2B2030 100%);
@@ -322,10 +382,13 @@ export global Theme {
     out property <color> v4-border-card:
         root.is-minecraft ? #000000 :
         root.is-fortnite ? #A8CDFF29 :
+        root.is-rutaahorro-dark ? #2F382B :
+        root.is-rutaahorro ? #E2DBD2 :
         Colors.transparent;
     out property <length> v4-border-card-w:
         root.is-minecraft ? 2px :
         root.is-fortnite ? 1px :
+        root.is-rutaahorro ? 1px :
         0px;
 
     out property <color> v4-border-btn:
@@ -333,14 +396,16 @@ export global Theme {
     out property <length> v4-border-btn-w:
         root.is-minecraft ? 2px : 0px;
 
-    out property <length> r-card: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 14px : 26px;
-    out property <length> r-tile: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 12px : 22px;
+    out property <length> r-card: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-rutaahorro ? 18px : root.is-fortnite ? 14px : 26px;
+    out property <length> r-tile: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-rutaahorro ? 14px : root.is-fortnite ? 12px : 22px;
     out property <length> r-btn: root.performance-mode ? 4px : root.is-minecraft ? 0px : root.is-fortnite ? 10px : 999px;
     out property <length> r-conn-in: root.is-minecraft ? 0px : root.is-fortnite ? 6px : 8px;
     out property <length> r-conn-out: root.is-minecraft ? 0px : root.is-fortnite ? 10px : 16px;
 
     out property <color> text-muted:
         root.active-theme == "light" ? #79747E :
+        root.active-theme == "rutaahorro" ? #7A8272 :
+        root.active-theme == "rutaahorro-dark" ? #848F7E :
         root.active-theme == "minecraft" ? #9E9FA3 :
         root.active-theme == "fortnite" ? #7C9AD0 :
         #8C839B;
@@ -352,6 +417,7 @@ export global Theme {
 
     // Tipografía
     out property <string> font-family: "sans-serif";
+    out property <string> display-font: root.is-rutaahorro ? "Fraunces" : root.font-family;
 
     out property <length> font-headline: 28px;
     out property <length> font-title-large: 22px;

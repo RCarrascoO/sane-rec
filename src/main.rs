@@ -721,6 +721,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     let ui = AppWindow::new()?;
     ui.set_is_windows(cfg!(target_os = "windows"));
     ui.set_app_version(format!("v{}", env!("CARGO_PKG_VERSION")).into());
+    ui.set_welcome_modal_open(config.ui.seen_welcome_version.trim() != env!("CARGO_PKG_VERSION"));
 
     // Inicializar propiedades de la ventana desde la configuración en memoria (<1ms)
     ui.set_active_profile(config.profile.active_profile.clone().into());
@@ -1127,6 +1128,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             let prof = prof_str.as_str();
             let codec = default_codec_for_profile(prof);
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_active_profile(prof.into());
                 ui.set_selected_profile_name("".into());
                 ui.set_active_system_profile("".into());
                 if let Some(codec) = codec {
@@ -1436,23 +1438,23 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             let frame_in_flight_for_frame = frame_in_flight_clone.clone();
             frame_in_flight_for_frame.store(false, std::sync::atomic::Ordering::Release);
             let on_frame = move |frame: sane_rec::PlayerFrame| {
+                if frame.rgb_data.len() != (frame.width as usize * frame.height as usize * 3) {
+                    return;
+                }
                 if frame_in_flight_for_frame.swap(true, std::sync::atomic::Ordering::AcqRel) {
                     return;
                 }
+                // Construye el buffer de píxeles en el hilo worker (fuera del event loop UI)
+                let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+                    &frame.rgb_data,
+                    frame.width,
+                    frame.height,
+                );
                 let ui_weak_for_frame = ui_weak_frame.clone();
                 let frame_flight = frame_in_flight_for_frame.clone();
                 if slint::invoke_from_event_loop(move || {
                     if let Some(ui) = ui_weak_for_frame.upgrade() {
-                        if frame.rgb_data.len()
-                            == (frame.width as usize * frame.height as usize * 3)
-                        {
-                            let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
-                                &frame.rgb_data,
-                                frame.width,
-                                frame.height,
-                            );
-                            ui.set_player_frame(slint::Image::from_rgb8(buf));
-                        }
+                        ui.set_player_frame(slint::Image::from_rgb8(buf));
                     }
                     frame_flight.store(false, std::sync::atomic::Ordering::Release);
                 })
@@ -1716,16 +1718,24 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_select_screen(move |screen_name, res| {
             let screen = screen_name.as_str();
             let resolution = res.as_str();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_capture_mode(0);
+                ui.set_selected_screen(screen.into());
+                ui.set_selected_resolution(resolution.into());
+                ui.set_selected_window("".into());
+                show_toast(&ui, "monitor", &format!("Monitor seleccionado: {} ({})", screen, resolution));
+            }
             if let Some(ref eng) = engine_clone {
                 let was_running = eng.is_running();
                 let mut cfg = eng.config();
                 cfg.video.target = screen.to_string();
-                cfg.video.scale = resolution.to_string();
+                cfg.video.scale = "none".to_string();
                 let _ = cfg.save();
                 eng.update_config(cfg);
                 if was_running {
@@ -1734,7 +1744,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else if let Ok(mut cfg) = Config::load() {
                 cfg.video.target = screen.to_string();
-                cfg.video.scale = resolution.to_string();
+                cfg.video.scale = "none".to_string();
                 let _ = cfg.save();
             }
             notify_daemon_reload_async(&daemon_flag);
@@ -1742,6 +1752,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_select_window(move |title, app_id| {
@@ -1757,6 +1768,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 title.as_str()
             };
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_capture_mode(1);
+                ui.set_selected_window(if !title.is_empty() { title.clone() } else { app_id.clone() });
+                show_toast(&ui, "window", &format!("Ventana seleccionada: {}", if !title.is_empty() { title.as_str() } else { chosen }));
+            }
             let target = format!("window:{}", chosen);
             if let Some(ref eng) = engine_clone {
                 let was_running = eng.is_running();
@@ -1777,9 +1793,15 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
-        ui.on_select_audio_sink(move |_sink_name| {
+        ui.on_select_audio_sink(move |sink_name| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_audio_sink(sink_name.clone());
+                ui.set_audio_system(true);
+                show_toast(&ui, "volume_up", &format!("Audio del PC: {}", sink_name));
+            }
             if let Some(ref eng) = engine_clone {
                 let mut cfg = eng.config();
                 cfg.audio.capture_desktop = true;
@@ -1794,10 +1816,20 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_select_audio_mic(move |mic_name| {
             let is_active = mic_name.as_str() != "Desactivado";
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_audio_mic(is_active);
+                if is_active {
+                    ui.set_audio_mic_source(mic_name.clone());
+                    show_toast(&ui, "mic", &format!("Micrófono: {}", mic_name));
+                } else {
+                    show_toast(&ui, "mic", "Micrófono desactivado");
+                }
+            }
             if let Some(ref eng) = engine_clone {
                 let mut cfg = eng.config();
                 cfg.audio.capture_mic = is_active;
@@ -1813,9 +1845,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
     // Callbacks de persistencia y ajuste dinámico de volumen (desacoplados del hilo de render UI)
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_set_volume_system(move |vol| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_volume_system(vol);
+            }
             let engine = engine_clone.clone();
             let d_flag = daemon_flag.clone();
             std::thread::spawn(move || {
@@ -1836,9 +1872,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_set_volume_mic(move |vol| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_volume_mic(vol);
+            }
             let engine = engine_clone.clone();
             let d_flag = daemon_flag.clone();
             std::thread::spawn(move || {
@@ -1859,9 +1899,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_toggle_audio_system(move |active| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_audio_system(active);
+            }
             if let Some(ref eng) = engine_clone {
                 let mut cfg = eng.config();
                 cfg.audio.capture_desktop = active;
@@ -1876,9 +1920,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
         ui.on_toggle_audio_mic(move |active| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_audio_mic(active);
+            }
             if let Some(ref eng) = engine_clone {
                 let mut cfg = eng.config();
                 cfg.audio.capture_mic = active;
@@ -1899,6 +1947,10 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let daemon_flag = daemon_running_flag.clone();
         ui.on_select_replay_duration(move |dur| {
             let d = dur as u32;
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_replay_duration(dur);
+                show_toast(&ui, "memory", &format!("Búfer de repetición fijado a {}s", d));
+            }
             if daemon_flag.load(std::sync::atomic::Ordering::SeqCst) {
                 let _ = ipc::send_command_sync(&format!("set_duration:{}", d));
             } else if let Some(ref eng) = engine_clone {
@@ -1906,10 +1958,6 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             } else if let Ok(mut cfg) = Config::load() {
                 cfg.replay.duration_secs = d;
                 let _ = cfg.save();
-            }
-
-            if let Some(ui) = ui_weak.upgrade() {
-                show_toast(&ui, "memory", &format!("Búfer de repetición fijado a {}s", d));
             }
         });
     }
@@ -1921,6 +1969,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let daemon_flag = daemon_running_flag.clone();
         ui.on_select_fps(move |fps| {
             let fps_val = fps as u32;
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_selected_fps(fps);
+                #[cfg(not(target_os = "windows"))]
+                ui.set_backend_subtitle(format!("PipeWire • {} FPS", fps_val).into());
+                show_toast(&ui, "speed", &format!("Tasa de refresco fijada a {} FPS", fps_val));
+            }
             if let Some(ref eng) = engine_clone {
                 let was_running = eng.is_running();
                 let mut cfg = eng.config();
@@ -1936,10 +1990,6 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = cfg.save();
             }
             notify_daemon_reload_async(&daemon_flag);
-
-            if let Some(ui) = ui_weak.upgrade() {
-                show_toast(&ui, "speed", &format!("Tasa de refresco fijada a {} FPS", fps_val));
-            }
         });
     }
 
@@ -2011,6 +2061,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             }
             notify_daemon_reload_async(&daemon_flag);
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_custom_codec(c.into());
                 ui.set_selected_profile_name("".into());
                 ui.set_active_system_profile("".into());
                 show_toast(&ui, "settings", &format!("Códec personalizado: {}", c));
@@ -2038,6 +2089,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             }
             notify_daemon_reload_async(&daemon_flag);
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_custom_preset(p.into());
                 ui.set_selected_profile_name("".into());
                 ui.set_active_system_profile("".into());
                 show_toast(&ui, "bolt", &format!("Preset CPU: {}", p));
@@ -2065,6 +2117,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             }
             notify_daemon_reload_async(&daemon_flag);
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_custom_crf(crf);
                 ui.set_selected_profile_name("".into());
                 ui.set_active_system_profile("".into());
                 show_toast(&ui, "tune", &format!("Calidad CRF: {}", c));
@@ -2088,6 +2141,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = cfg.save();
             }
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_max_memory_mb(max_ram);
                 show_toast(&ui, "memory", &format!("Límite búfer RAM: {} MB", ram));
             }
         });
@@ -2545,6 +2599,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 "oled" => "OLED Pitch Black",
                 "minecraft" => "Minecraft",
                 "fortnite" => "Fortnite",
+                "rutaahorro" => "RutaAhorro (Día)",
+                "rutaahorro-dark" => "RutaAhorro (Noche)",
                 "custom" => updated_cfg
                     .ui
                     .custom_theme_name
@@ -2581,6 +2637,27 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
             apply_theme_to_ui(&ui, &updated_cfg);
             show_toast(&ui, "tune", &format!("Tema de la comunidad: {}", name));
+        });
+    }
+
+    {
+        let ui_weak = ui.as_weak();
+        let engine_clone = local_engine.clone();
+        ui.on_dismiss_welcome(move |dont_show_again| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_welcome_modal_open(false);
+            }
+            if dont_show_again {
+                if let Some(ref eng) = engine_clone {
+                    let mut cfg = eng.config();
+                    cfg.ui.seen_welcome_version = env!("CARGO_PKG_VERSION").to_string();
+                    let _ = cfg.save();
+                    eng.update_config(cfg);
+                } else if let Ok(mut cfg) = Config::load() {
+                    cfg.ui.seen_welcome_version = env!("CARGO_PKG_VERSION").to_string();
+                    let _ = cfg.save();
+                }
+            }
         });
     }
 
@@ -2651,6 +2728,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             notify_daemon_reload_async(&daemon_flag);
 
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_dual_clip(enabled);
                 let msg = if enabled {
                     "Modo Doble Clip activado (copia Discord automática)"
                 } else {
@@ -2678,6 +2756,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             notify_daemon_reload_async(&daemon_flag);
 
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_benchmark_mode(enabled);
                 let msg = if enabled {
                     "Modo Benchmark activado: Generará .benchmark.txt al grabar/guardar"
                 } else {
@@ -2784,6 +2863,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             notify_daemon_reload_async(&daemon_flag);
 
             if let Some(ui) = ui_weak.upgrade() {
+                ui.set_discord_target_mb(mb as i32);
                 show_toast(&ui, "chat", &format!("Límite para Discord fijado a {} MB", mb));
             }
         });
@@ -2917,8 +2997,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(target_os = "windows")]
         let watchdog_busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let status_epoch = status_epoch.clone();
-        let timer_interval_ms = if perf_mode { 1000 } else { 250 };
-        let status_tick_mod = if perf_mode { 1 } else { 2 };
+        let timer_interval_ms = if perf_mode { 1000 } else { 66 };
+        let status_tick_mod = if perf_mode { 1 } else { 8 };
         timer.start(
             slint::TimerMode::Repeated,
             std::time::Duration::from_millis(timer_interval_ms),
@@ -2927,18 +3007,19 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     return;
                 };
                 let window_visible = ui.window().is_visible();
-                let window_active = window_visible && !(perf_mode && ui.window().is_minimized());
+                let window_active = window_visible && !ui.window().is_minimized();
 
-                // Solo actualiza niveles visuales VU si la pestaña de Audio (vista 2) está visible
-                if window_active && ui.get_active_view() == 2 {
+                // Actualiza VU meters en Inicio (active_view == 0) o con el modal de audio abierto.
+                // Solo dispara set_* si cambió > 0.006 (en silencio = 0 redibujos, anti-RTSS).
+                if window_active && (ui.get_active_view() == 0 || ui.get_audio_modal_open()) {
                     if let Some(ref audio_mon) = audio_mon_clone {
                         let sys_peak = audio_mon.system_peak();
                         let mic_peak = audio_mon.mic_peak();
-                        if (sys_peak - last_sys_peak).abs() > 0.008 {
+                        if (sys_peak - last_sys_peak).abs() > 0.006 {
                             ui.set_system_volume_peak(sys_peak);
                             last_sys_peak = sys_peak;
                         }
-                        if (mic_peak - last_mic_peak).abs() > 0.008 {
+                        if (mic_peak - last_mic_peak).abs() > 0.006 {
                             ui.set_mic_volume_peak(mic_peak);
                             last_mic_peak = mic_peak;
                         }
@@ -3223,6 +3304,7 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
     let clips = sane_rec::get_recent_clips(output_dir);
     if clips.is_empty() {
         ui.set_gallery_clips(std::rc::Rc::new(slint::VecModel::default()).into());
+        ui.set_discord_clips(std::rc::Rc::new(slint::VecModel::default()).into());
         ui.set_recent_clips(std::rc::Rc::new(slint::VecModel::default()).into());
         return;
     }
@@ -3265,7 +3347,9 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
     };
 
     let recent_entries: Vec<ClipEntry> = entries.iter().take(3).cloned().collect();
+    let discord_entries: Vec<ClipEntry> = entries.iter().filter(|c| c.is_discord).cloned().collect();
     ui.set_gallery_clips(std::rc::Rc::new(slint::VecModel::from(entries.clone())).into());
+    ui.set_discord_clips(std::rc::Rc::new(slint::VecModel::from(discord_entries)).into());
     ui.set_recent_clips(std::rc::Rc::new(slint::VecModel::from(recent_entries)).into());
 
     if !missing_paths.is_empty() {
@@ -3296,6 +3380,15 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
                                 if item.filepath.as_str() == path_str {
                                     item.duration_text = dur.clone().into();
                                     recent.set_row_data(i, item);
+                                }
+                            }
+                        }
+                        let discord = ui.get_discord_clips();
+                        for i in 0..discord.row_count() {
+                            if let Some(mut item) = discord.row_data(i) {
+                                if item.filepath.as_str() == path_str {
+                                    item.duration_text = dur.clone().into();
+                                    discord.set_row_data(i, item);
                                 }
                             }
                         }

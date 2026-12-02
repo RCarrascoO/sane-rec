@@ -1,0 +1,296 @@
+// Modal de audio: clon visual 1:1 del Master Blueprint HTML v4.
+// Tabs dedicados: Audio del PC (0) | Micrófono (1) | Pistas (2).
+
+import { Theme } from "../theme.slint";
+import { AudioDeviceEntry } from "../types.slint";
+import { V4ConnBtn, V4PillBtn, V4A16Row, V4Meter } from "../v4_ui.slint";
+import { M3Icon, M3Slider } from "../components.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component AudioModal inherits Rectangle {
+    in property <bool> open: false;
+    in-out property <int> active-tab: 0; // 0: Audio del PC, 1: Micrófono, 2: Pistas
+    in property <bool> audio-system: true; in property <bool> audio-mic: false;
+    in property <string> audio-sink: ""; in property <string> audio-mic-source: ""; in property <int> audio-track-mode: 0;
+    in property <float> volume-system: 1.0; in property <float> volume-mic: 0.85;
+    in property <float> system-volume-peak: 0.0; in property <float> mic-volume-peak: 0.0;
+    in property <[AudioDeviceEntry]> available-sinks: []; in property <[AudioDeviceEntry]> available-mics: [];
+
+    callback close(); callback toggle-audio-system(bool); callback toggle-audio-mic(bool);
+    callback select-audio-sink(string); callback select-audio-mic(string);
+    callback set-volume-system(float); callback set-volume-mic(float); callback set-audio-track-mode(int);
+
+    Rectangle {
+        visible: root.open;
+        width: 100%;
+        height: 100%;
+        background: Colors.transparent;
+
+        // Backdrop: clic fuera del panel cierra el modal.
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #08070CCC;
+            TouchArea { width: 100%; height: 100%; clicked => { root.close(); } }
+        }
+
+        // Sheet centrado.
+        Rectangle {
+            x: Math.floor((parent.width - self.width) / 2px) * 1px;
+            y: Math.floor((parent.height - self.height) / 2px) * 1px;
+            width: Math.floor(Math.min(root.width - 32px, 560px) / 1px) * 1px;
+            height: Math.floor(Math.min(root.height - 32px, 480px) / 1px) * 1px;
+            background: Theme.v4-surf;
+            border-radius: Theme.r-card;
+            border-width: Theme.v4-border-card-w;
+            border-color: Theme.v4-border-card;
+            clip: true;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                // Cabecera.
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        spacing: 1px;
+                        Text {
+                            text: root.active-tab == 0 ? "Audio del PC / Juego" :
+                                  root.active-tab == 1 ? "Micrófono" : "Formato de pistas";
+                            font-size: 15px;
+                            font-weight: 700;
+                            color: Theme.on-surface;
+                            overflow: elide;
+                        }
+                        Text { text: "Dispositivos PipeWire / WASAPI, volumen y monitor en vivo"; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+                    }
+                    V4PillBtn { variant: "primary"; text: "Listo"; clicked => { root.close(); } }
+                }
+
+                // Selector de pestaña del mezclador.
+                HorizontalLayout {
+                    spacing: 3px;
+                    V4ConnBtn { text: "Audio del PC"; is-first: true; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
+                    V4ConnBtn { text: "Micrófono"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
+                    V4ConnBtn { text: "Pistas"; is-last: true; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
+                }
+
+                // 1. Audio del PC / Juego.
+                if root.active-tab == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 8px;
+
+                    V4A16Row {
+                        is-first: true;
+                        is-last: true;
+                        VerticalLayout {
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                cross-axis-alignment: center;
+                                M3Icon { name: "volume_up"; icon-size: 16px; icon-color: Theme.primary; }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    spacing: 0px;
+                                    Text { text: "Salida capturada"; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+                                    Text { text: root.audio-sink != "" ? root.audio-sink : "Predeterminado"; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+                                }
+                                V4PillBtn {
+                                    variant: root.audio-system ? "primary" : "danger";
+                                    text: root.audio-system ? "Activo · " + Math.round(root.volume-system * 100) + "%" : "Silenciado";
+                                    clicked => { root.toggle-audio-system(!root.audio-system); }
+                                }
+                            }
+                            M3Slider { minimum: 0.0; maximum: 1.5; value: root.volume-system; changed(val) => { root.set-volume-system(val); } }
+                            V4Meter { level: root.audio-system ? root.system-volume-peak : 0.0; }
+                        }
+                    }
+
+                    Text { text: "Dispositivos de salida disponibles"; font-size: 11px; font-weight: 700; color: Theme.on-surface-variant; }
+
+                    ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        content-width: self.visible-width;
+                        content-height: sink-list.preferred-height;
+
+                        sink-list := VerticalLayout {
+                            width: parent.width;
+                            spacing: 4px;
+                            for sink in root.available-sinks: sink-row := Rectangle {
+                                property <string> label: sink.description != "" ? sink.description : sink.name;
+                                property <bool> selected: root.audio-sink == self.label || root.audio-sink == sink.name;
+                                height: 34px;
+                                border-radius: Theme.r-btn;
+                                background: self.selected ? Theme.primary-container :
+                                            sink-touch.has-hover ? Theme.v4-surf-high : #00000028;
+                                border-width: self.selected ? 1px : 0px;
+                                border-color: Theme.primary;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    cross-axis-alignment: center;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        border-radius: 4px;
+                                        background: sink-row.selected ? Theme.primary : Theme.outline;
+                                    }
+                                    Text {
+                                        text: sink-row.label;
+                                        font-size: 11px;
+                                        font-weight: sink-row.selected ? 700 : 500;
+                                        color: sink-row.selected ? Theme.on-primary-container : Theme.on-surface;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    if sink.badge != "": Text {
+                                        text: sink.badge;
+                                        font-size: 9px;
+                                        font-weight: 600;
+                                        color: sink-row.selected ? Theme.on-primary-container : Theme.on-surface-variant;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                sink-touch := TouchArea {
+                                    width: 100%;
+                                    height: 100%;
+                                    mouse-cursor: pointer;
+                                    clicked => { root.select-audio-sink(sink-row.label); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Micrófono.
+                if root.active-tab == 1: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 8px;
+
+                    V4A16Row {
+                        is-first: true;
+                        is-last: true;
+                        VerticalLayout {
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                cross-axis-alignment: center;
+                                M3Icon { name: "mic"; icon-size: 16px; icon-color: Theme.primary; }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    spacing: 0px;
+                                    Text { text: "Entrada seleccionada"; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+                                    Text { text: root.audio-mic ? (root.audio-mic-source != "" ? root.audio-mic-source : "Predeterminado") : "Desactivado"; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+                                }
+                                V4PillBtn {
+                                    variant: root.audio-mic ? "primary" : "danger";
+                                    text: root.audio-mic ? "Activo · " + Math.round(root.volume-mic * 100) + "%" : "Silenciado";
+                                    clicked => { root.toggle-audio-mic(!root.audio-mic); }
+                                }
+                            }
+                            M3Slider { minimum: 0.0; maximum: 1.5; value: root.volume-mic; changed(val) => { root.set-volume-mic(val); } }
+                            V4Meter { level: root.audio-mic ? root.mic-volume-peak : 0.0; }
+                        }
+                    }
+
+                    Text { text: "Micrófonos detectados"; font-size: 11px; font-weight: 700; color: Theme.on-surface-variant; }
+
+                    ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        content-width: self.visible-width;
+                        content-height: mic-list.preferred-height;
+
+                        mic-list := VerticalLayout {
+                            width: parent.width;
+                            spacing: 4px;
+                            for mic in root.available-mics: mic-row := Rectangle {
+                                property <bool> is-off: mic.name == "Desactivado";
+                                property <string> label: mic.description != "" ? mic.description : mic.name;
+                                property <bool> selected: self.is-off ? !root.audio-mic : (root.audio-mic && (root.audio-mic-source == self.label || root.audio-mic-source == mic.name));
+                                height: 34px;
+                                border-radius: Theme.r-btn;
+                                background: self.selected ? Theme.primary-container :
+                                            mic-touch.has-hover ? Theme.v4-surf-high : #00000028;
+                                border-width: self.selected ? 1px : 0px;
+                                border-color: Theme.primary;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    cross-axis-alignment: center;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        border-radius: 4px;
+                                        background: mic-row.selected ? Theme.primary : Theme.outline;
+                                    }
+                                    Text {
+                                        text: mic-row.label;
+                                        font-size: 11px;
+                                        font-weight: mic-row.selected ? 700 : 500;
+                                        color: mic-row.selected ? Theme.on-primary-container : Theme.on-surface;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    if mic.badge != "": Text {
+                                        text: mic.badge;
+                                        font-size: 9px;
+                                        font-weight: 600;
+                                        color: mic-row.selected ? Theme.on-primary-container : Theme.on-surface-variant;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                mic-touch := TouchArea {
+                                    width: 100%;
+                                    height: 100%;
+                                    mouse-cursor: pointer;
+                                    clicked => { root.select-audio-mic(mic-row.is-off ? "Desactivado" : mic-row.label); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Formato de pistas.
+                if root.active-tab == 2: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 10px;
+                    V4A16Row {
+                        is-first: true;
+                        is-last: true;
+                        VerticalLayout {
+                            spacing: 10px;
+                            Text { text: "Mezcla de pistas en el archivo final"; font-size: 12px; font-weight: 700; color: Theme.on-surface; }
+                            Text { text: "Pista única mezcla juego y micrófono para compartir directo en Discord o redes. Separadas guarda pistas independientes para editar en DaVinci / Premiere."; font-size: 11px; color: Theme.on-surface-variant; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 3px;
+                                V4ConnBtn { text: "Pista única (Discord)"; is-first: true; active: root.audio-track-mode == 0; clicked => { root.set-audio-track-mode(0); } }
+                                V4ConnBtn { text: "Separadas (Edición)"; is-last: true; active: root.audio-track-mode == 1; clicked => { root.set-audio-track-mode(1); } }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+        }
+    }
+}

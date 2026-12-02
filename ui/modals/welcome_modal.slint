@@ -1,0 +1,190 @@
+// sane-rec v0.9.0 — Modal de Bienvenida ("The Front Update")
+import { Theme } from "../theme.slint";
+import { M3Icon } from "../components.slint";
+import { V4PillBtn, V4Switch, V4A16Row } from "../v4_ui.slint";
+
+component WelcomeHighlight inherits V4A16Row {
+    in property <string> icon-name: "bolt";
+    in property <string> title: "";
+    in property <string> desc: "";
+
+    HorizontalLayout {
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 30px;
+            height: 30px;
+            border-radius: Theme.is-minecraft ? 0px : 10px;
+            background: Theme.primary-container;
+            M3Icon {
+                x: 7px;
+                y: 7px;
+                name: root.icon-name;
+                icon-size: 16px;
+                icon-color: Theme.on-primary-container;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 1px;
+            Text { text: root.title; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+            Text { text: root.desc; font-size: 10px; color: Theme.on-surface-variant; wrap: word-wrap; }
+        }
+    }
+}
+
+export component WelcomeModal inherits Rectangle {
+    in property <bool> open: false;
+    in property <string> app-version: "v0.9.0";
+    in-out property <bool> dont-show-again: true;
+
+    callback dismiss(bool);
+
+    visible: root.open;
+    background: #08070CD4;
+
+    TouchArea { width: 100%; height: 100%; }
+
+    Rectangle {
+        x: Math.floor((parent.width - self.width) / 2px) * 1px;
+        y: Math.floor((parent.height - self.height) / 2px) * 1px;
+        width: Math.floor(Math.min(root.width - 32px, 520px) / 1px) * 1px;
+        height: Math.floor(Math.min(root.height - 32px, 500px) / 1px) * 1px;
+        background: Theme.v4-surf;
+        border-radius: Theme.r-card;
+        border-width: Theme.v4-border-card-w;
+        border-color: Theme.v4-border-card;
+        clip: true;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+
+            // Hero cabecera
+            HorizontalLayout {
+                spacing: 12px;
+                cross-axis-alignment: center;
+
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: Theme.is-minecraft ? 0px : 14px;
+                    background: Theme.primary-container;
+                    clip: true;
+                    Image {
+                        x: 4px;
+                        y: 4px;
+                        width: 40px;
+                        height: 40px;
+                        source: @image-url("../../assets/sane-rec.png");
+                        image-fit: contain;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 4px;
+
+                    HorizontalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: self.preferred-width;
+                            height: 20px;
+                            border-radius: Theme.r-btn;
+                            background: Theme.primary-container;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text {
+                                    text: root.app-version + " · Front Update";
+                                    font-size: 10px;
+                                    font-weight: 800;
+                                    color: Theme.on-primary-container;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "¡Bienvenido a sane-rec " + root.app-version + "!";
+                        font-family: Theme.display-font;
+                        font-size: 18px;
+                        font-weight: 800;
+                        color: Theme.on-surface;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Text {
+                text: "Rediseñamos toda la interfaz desde cero pensando en la comodidad: menos menús, cero jerga innecesaria y todo lo importante a un clic, manteniendo el motor CPU-First intacto.";
+                font-size: 11px;
+                color: Theme.on-surface-variant;
+                wrap: word-wrap;
+            }
+
+            // Novedades clave
+            VerticalLayout {
+                spacing: 3px;
+
+                WelcomeHighlight {
+                    is-first: true;
+                    icon-name: "dashboard";
+                    title: "Interfaz renovada en 3 vistas claras";
+                    desc: "Inicio, Clips y Ajustes con soporte adaptable para ventanas verticales (9:16) y monitores múltiples.";
+                }
+                WelcomeHighlight {
+                    icon-name: "play";
+                    title: "Galería rápida en cuadrícula y reproductor a 60 FPS";
+                    desc: "Navega cientos de clips sin tirones, filtra los de Discord <10 MB y previsualiza a 60 FPS fluidos.";
+                }
+                WelcomeHighlight {
+                    icon-name: "volume_up";
+                    title: "Audio en vivo y captura visual";
+                    desc: "Medidores VU suaves en tiempo real, mezclador por pestañas (PC / Micrófono / Pistas) y selector de pantallas 16:9 / 9:16.";
+                }
+                WelcomeHighlight {
+                    is-last: true;
+                    icon-name: "tune";
+                    title: "Temas renovados + RutaAhorro (Día y Noche)";
+                    desc: "Alterna modo Día / Noche al instante en Pixel y RutaAhorro, o elige OLED, Minecraft Ore UI y Fortnite Discovery.";
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            // Pie: opción no volver a mostrar + botón cerrar
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: space-between;
+                cross-axis-alignment: center;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+                    V4Switch {
+                        checked: root.dont-show-again;
+                        toggled(v) => { root.dont-show-again = v; }
+                    }
+                    Text {
+                        text: "No volver a mostrar en esta versión";
+                        font-size: 11px;
+                        color: Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                }
+
+                V4PillBtn {
+                    variant: "primary";
+                    text: "¡A clipear!";
+                    clicked => { root.dismiss(root.dont-show-again); }
+                }
+            }
+        }
+    }
+}

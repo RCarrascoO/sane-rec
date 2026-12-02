@@ -392,6 +392,15 @@ pub fn parse_niri_outputs_with_focus(json_str: &str, focused_name: Option<&str>)
             }
         }
 
+        // Detectar orientación vertical real desde dimensiones lógicas o transform en Niri (ej. 90°/270°)
+        if let Some(logical) = val.get("logical") {
+            let lw = logical.get("width").and_then(|w| w.as_u64()).unwrap_or(0) as u32;
+            let lh = logical.get("height").and_then(|h| h.as_u64()).unwrap_or(0) as u32;
+            if lw > 0 && lh > 0 && lh > lw && width > height {
+                std::mem::swap(&mut width, &mut height);
+            }
+        }
+
         // Fallback a resolución lógica si modes no estaba disponible
         if width == 0 || height == 0 {
             if let Some(logical) = val.get("logical") {

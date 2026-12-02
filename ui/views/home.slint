@@ -1,0 +1,350 @@
+// Inicio: clon visual 1:1 del Master Blueprint HTML v4.
+// Sin datos mock: todo estado proviene de las propiedades in del motor real.
+
+import { Theme } from "../theme.slint";
+import { ClipEntry } from "../types.slint";
+import { V4Switch, V4ConnBtn, V4CtaPill, V4PillBtn, V4Meter } from "../v4_ui.slint";
+import { M3Icon } from "../components.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component HeroReplayCard inherits Rectangle {
+    in property <bool> running: false;
+    in property <int> duration: 30;
+    in property <string> shortcut: "F10";
+    callback toggle();
+    callback save();
+    callback pick(int);
+    min-width: 0px;
+    preferred-width: 0px;
+    clip: true;
+    background: Theme.hero-bg;
+    border-radius: Theme.r-card;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.is-rutaahorro ? #4A5A3F : Theme.v4-border-card;
+    animate background { duration: 220ms; easing: ease-out; }
+
+    // Ilustración pop/grocery del banner "Mis listas de compra" de RutaAhorro
+    if Theme.is-rutaahorro: Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../../assets/rutaahorro/hero_grocery.jpg");
+        image-fit: cover;
+        opacity: 0.22;
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 2px;
+                Text { text: "Clips instantáneos"; font-size: 11px; font-weight: 700; color: Theme.is-rutaahorro ? #F4E8DB : Theme.primary; overflow: elide; }
+                Text { text: root.duration == 120 ? "2 min" : (root.duration + " s"); font-family: Theme.display-font; font-size: 31px; font-weight: 800; color: Theme.is-rutaahorro ? #FFFFFF : Theme.on-surface; overflow: elide; }
+                Text { text: "En memoria · 0% desgaste SSD"; font-size: 11px; color: Theme.is-rutaahorro ? #E7EFE3 : Theme.on-surface-variant; overflow: elide; }
+            }
+            VerticalLayout {
+                alignment: start;
+                V4Switch { checked: root.running; toggled => { root.toggle(); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 3px;
+            V4ConnBtn { text: "15 s"; is-first: true; active: root.duration == 15; clicked => { root.pick(15); } }
+            V4ConnBtn { text: "30 s"; active: root.duration == 30; clicked => { root.pick(30); } }
+            V4ConnBtn { text: "60 s"; active: root.duration == 60; clicked => { root.pick(60); } }
+            V4ConnBtn { text: "2 min"; is-last: true; active: root.duration == 120; clicked => { root.pick(120); } }
+        }
+        V4CtaPill {
+            variant: Theme.is-rutaahorro ? "tonal" : "primary";
+            enabled: root.running;
+            text: "Guardar últimos " + (root.duration == 120 ? "2 min" : root.duration + " s");
+            kbd: root.shortcut;
+            clicked => { root.save(); }
+        }
+    }
+}
+
+component HeroRecCard inherits Rectangle {
+    in property <bool> recording: false;
+    in property <string> time: "00:00";
+    in property <string> shortcut: "F9";
+    callback toggle();
+    min-width: 0px;
+    preferred-width: 0px;
+    clip: true;
+    background: root.recording ? Theme.tertiary-container : Theme.v4-surf;
+    border-radius: Theme.r-card;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    animate background { duration: 240ms; easing: ease-out; }
+
+    // Mapa isométrico del banner "Ruta recomendada" de RutaAhorro
+    if Theme.is-rutaahorro: Image {
+        x: Math.floor(parent.width * 0.35 / 1px) * 1px;
+        y: 0px;
+        width: Math.floor(parent.width * 0.65 / 1px) * 1px;
+        height: 100%;
+        source: @image-url("../../assets/rutaahorro/map_isometric.png");
+        image-fit: cover;
+        opacity: root.recording ? 0.14 : 0.24;
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 2px;
+            Text { text: "Grabar pantalla"; font-size: 11px; font-weight: 700; color: Theme.tertiary; overflow: elide; }
+            Text {
+                text: root.time;
+                font-family: Theme.display-font;
+                font-size: 30px;
+                font-weight: 800;
+                color: root.recording ? Theme.on-tertiary-container : Theme.text-muted;
+                overflow: elide;
+                animate color { duration: 220ms; easing: ease-out; }
+            }
+            Text { text: root.recording ? "Grabando pantalla en MP4" : "MP4 continuo"; font-size: 11px; color: Theme.on-surface-variant; overflow: elide; }
+        }
+        Rectangle { vertical-stretch: 1; }
+        V4CtaPill {
+            variant: root.recording ? "rec" : "tonal";
+            text: root.recording ? "Detener grabación" : "Grabar";
+            kbd: root.shortcut;
+            clicked => { root.toggle(); }
+        }
+    }
+}
+
+component QsTileCapture inherits Rectangle {
+    in property <int> mode: 0;
+    in property <string> screen: "";
+    in property <string> resolution: "";
+    in property <string> window: "";
+    callback open();
+    min-width: 0px;
+    preferred-width: 0px;
+    background: Theme.secondary-container;
+    border-radius: Theme.r-tile;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    clip: true;
+
+    VerticalLayout {
+        padding: 13px;
+        spacing: 9px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: Theme.is-minecraft ? 0px : 11px;
+                background: #00000029;
+                M3Icon { name: "monitor"; icon-size: 18px; icon-color: Theme.on-secondary-container; x: 7px; y: 7px; }
+            }
+            Rectangle {
+                y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                width: self.preferred-width;
+                height: 22px;
+                border-radius: Theme.r-btn;
+                background: #0000002E;
+                HorizontalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    Text { text: root.mode == 0 ? "Pantalla" : (root.mode == 1 ? "Ventana" : "Área"); font-size: 10px; font-weight: 700; color: Theme.on-secondary-container; vertical-alignment: center; }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 1px;
+            Text { text: root.mode == 1 && root.window != "" ? root.window : (root.screen != "" ? "Monitor " + root.screen : "Seleccionar pantalla"); font-size: 12px; font-weight: 700; color: Theme.on-secondary-container; overflow: elide; }
+            Text { text: (root.resolution != "" ? root.resolution + " · " : "") + "Toca para cambiar"; font-size: 10px; color: Theme.on-secondary-container; overflow: elide; }
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+}
+
+component QsTileAudio inherits Rectangle {
+    in property <bool> active: false;
+    in property <string> icon: "volume_up";
+    in property <float> volume: 1.0;
+    in property <string> title: "";
+    in property <string> sub: "";
+    in property <float> meter: 0.0;
+    callback open();
+    min-width: 0px;
+    preferred-width: 0px;
+    background: root.active ? Theme.mint-container : Theme.v4-surf;
+    border-radius: Theme.r-tile;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    clip: true;
+    animate background { duration: 200ms; easing: ease-out; }
+
+    VerticalLayout {
+        padding: 13px;
+        spacing: 9px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: Theme.is-minecraft ? 0px : 11px;
+                background: #00000029;
+                M3Icon { name: root.icon; icon-size: 18px; icon-color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; x: 7px; y: 7px; }
+            }
+            Text { text: root.active ? Math.round(root.volume * 100) + "%" : "OFF"; font-size: 10px; font-weight: 700; color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; vertical-alignment: center; }
+        }
+        VerticalLayout {
+            spacing: 1px;
+            Text { text: root.title; font-size: 12px; font-weight: 700; color: root.active ? Theme.on-mint-container : Theme.on-surface; overflow: elide; }
+            Text { text: root.sub; font-size: 10px; color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; overflow: elide; }
+        }
+        V4Meter { level: root.active ? Math.max(root.meter, 0.05) : 0.0; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+}
+
+export component HomeView inherits Rectangle {
+    in property <bool> is-compact: false; in property <bool> is-running: false; in property <bool> is-recording: false;
+    in property <string> recording-time: "00:00"; in property <string> buffer-status: "Detenido";
+    in property <int> replay-duration: 30; in property <int> selected-fps: 60; in property <string> ram-usage: "";
+    in property <string> shortcut-save: "F10"; in property <string> shortcut-record: "F9";
+    in property <int> capture-mode: 0; in property <string> selected-screen: ""; in property <string> selected-resolution: "";
+    in property <string> selected-window: "";
+    in property <bool> audio-system: true; in property <bool> audio-mic: false;
+    in property <string> audio-sink: ""; in property <string> audio-mic-source: "";
+    in property <float> volume-system: 1.0; in property <float> volume-mic: 0.85;
+    in property <float> system-volume-peak: 0.0; in property <float> mic-volume-peak: 0.0;
+    in property <int> discord-target-mb: 10; in property <string> last-saved-clip: "";
+    in property <[ClipEntry]> recent-clips: []; in property <bool> has-update: false; in property <string> update-version: "";
+
+    callback toggle-replay(); callback save-clip(); callback select-replay-duration(int);
+    callback toggle-recording(); callback select-fps(int);
+    callback open-capture-modal(); callback open-audio-modal(int);
+    callback toggle-audio-system(bool); callback toggle-audio-mic(bool);
+    callback play-clip(string); callback compress-clip-for-discord(string);
+    callback open-clips-view(); callback open-settings-view();
+
+    background: Colors.transparent;
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: self.visible-width;
+        content-height: content-col.preferred-height;
+
+        content-col := VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 4px;
+            padding-bottom: 16px;
+            spacing: 12px;
+
+            // Hero Deck: 2 columnas en desktop, 1 en compacto.
+            if !root.is-compact: HorizontalLayout {
+                spacing: 12px;
+                HeroReplayCard { horizontal-stretch: 132; running: root.is-running; duration: root.replay-duration; shortcut: root.shortcut-save; toggle => { root.toggle-replay(); } save => { root.save-clip(); } pick(d) => { root.select-replay-duration(d); } }
+                HeroRecCard { horizontal-stretch: 92; recording: root.is-recording; time: root.recording-time; shortcut: root.shortcut-record; toggle => { root.toggle-recording(); } }
+            }
+            if root.is-compact: VerticalLayout {
+                spacing: 12px;
+                HeroReplayCard { running: root.is-running; duration: root.replay-duration; shortcut: root.shortcut-save; toggle => { root.toggle-replay(); } save => { root.save-clip(); } pick(d) => { root.select-replay-duration(d); } }
+                HeroRecCard { recording: root.is-recording; time: root.recording-time; shortcut: root.shortcut-record; toggle => { root.toggle-recording(); } }
+            }
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 10px;
+                Text { text: "Captura y audio"; font-size: 12px; font-weight: 700; color: Theme.on-surface-variant; vertical-alignment: center; }
+                HorizontalLayout {
+                    width: 144px;
+                    spacing: 3px;
+                    V4ConnBtn { text: "30 FPS"; btn-height: 26px; is-first: true; active: root.selected-fps == 30; clicked => { root.select-fps(30); } }
+                    V4ConnBtn { text: "60 FPS"; btn-height: 26px; is-last: true; active: root.selected-fps == 60; clicked => { root.select-fps(60); } }
+                }
+            }
+
+            // Quick Settings Grid: 3 tiles en desktop, pila en compacto.
+            if !root.is-compact: HorizontalLayout {
+                spacing: 10px;
+                QsTileCapture { horizontal-stretch: 115; mode: root.capture-mode; screen: root.selected-screen; resolution: root.selected-resolution; window: root.selected-window; open => { root.open-capture-modal(); } }
+                QsTileAudio { horizontal-stretch: 100; active: root.audio-system; icon: "volume_up"; volume: root.volume-system; title: "Audio del PC"; sub: root.audio-system ? (root.audio-sink != "" ? root.audio-sink : "Activo · Predeterminado") : "Silenciado · Toca para abrir"; meter: root.system-volume-peak; open => { root.open-audio-modal(0); } }
+                QsTileAudio { horizontal-stretch: 100; active: root.audio-mic; icon: "mic"; volume: root.volume-mic; title: "Micrófono"; sub: root.audio-mic ? (root.audio-mic-source != "" ? root.audio-mic-source : "Activo") : "Toca para configurar"; meter: root.mic-volume-peak; open => { root.open-audio-modal(1); } }
+            }
+            if root.is-compact: VerticalLayout {
+                spacing: 10px;
+                QsTileCapture { mode: root.capture-mode; screen: root.selected-screen; resolution: root.selected-resolution; window: root.selected-window; open => { root.open-capture-modal(); } }
+                QsTileAudio { active: root.audio-system; icon: "volume_up"; volume: root.volume-system; title: "Audio del PC"; sub: root.audio-system ? (root.audio-sink != "" ? root.audio-sink : "Activo · Predeterminado") : "Silenciado · Toca para abrir"; meter: root.system-volume-peak; open => { root.open-audio-modal(0); } }
+                QsTileAudio { active: root.audio-mic; icon: "mic"; volume: root.volume-mic; title: "Micrófono"; sub: root.audio-mic ? (root.audio-mic-source != "" ? root.audio-mic-source : "Activo") : "Toca para configurar"; meter: root.mic-volume-peak; open => { root.open-audio-modal(1); } }
+            }
+
+            // Banner del último clip guardado.
+            if root.recent-clips.length > 0: Rectangle {
+                background: Theme.banner-bg;
+                border-radius: Theme.r-tile;
+                border-width: Theme.v4-border-card-w;
+                border-color: Theme.v4-border-card;
+                clip: true;
+                HorizontalLayout {
+                    padding-left: 13px;
+                    padding-right: 13px;
+                    padding-top: 11px;
+                    padding-bottom: 11px;
+                    spacing: 10px;
+                    alignment: space-between;
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            border-radius: Theme.is-minecraft ? 0px : 14px;
+                            background: Theme.primary;
+                            M3Icon { name: "play"; icon-size: 20px; icon-color: Theme.on-primary; x: 10px; y: 10px; }
+                            TouchArea { width: 100%; height: 100%; mouse-cursor: pointer; clicked => { root.play-clip(root.recent-clips[0].filepath); } }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            spacing: 1px;
+                            Text { text: root.recent-clips[0].filename; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+                            Text { text: "Último clip · " + root.recent-clips[0].duration-text + " · " + root.recent-clips[0].file-size; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        V4PillBtn { variant: "tonal"; text: "Discord <" + root.discord-target-mb + " MB"; clicked => { root.compress-clip-for-discord(root.recent-clips[0].filepath); } }
+                        V4PillBtn { variant: "ghost"; text: "Todos →"; clicked => { root.open-clips-view(); } }
+                    }
+                }
+            }
+
+            if root.recent-clips.length == 0: Rectangle {
+                background: Theme.banner-bg;
+                border-radius: Theme.r-tile;
+                border-width: Theme.v4-border-card-w;
+                border-color: Theme.v4-border-card;
+                clip: true;
+                HorizontalLayout {
+                    padding-left: 13px;
+                    padding-right: 13px;
+                    padding-top: 11px;
+                    padding-bottom: 11px;
+                    spacing: 10px;
+                    alignment: space-between;
+                    Text { text: "Aún no hay clips guardados — activa Clips instantáneos o inicia una grabación"; font-size: 11px; color: Theme.on-surface-variant; horizontal-stretch: 1; min-width: 0px; overflow: elide; vertical-alignment: center; }
+                    V4PillBtn { variant: "tonal"; text: "Ver Clips"; clicked => { root.open-clips-view(); } }
+                }
+            }
+        }
+    }
+}

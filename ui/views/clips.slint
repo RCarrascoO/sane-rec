@@ -1,0 +1,246 @@
+// sane-rec v0.9.0 — Vista Clips (Grid 2 columnas + paginación rápida 60 FPS)
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ClipEntry } from "../types.slint";
+import { M3Icon } from "../components.slint";
+import { V4ConnBtn, V4PillBtn } from "../v4_ui.slint";
+
+component ClipTag inherits Rectangle {
+    in property <string> text: "";
+    in property <color> tag-bg: #131118D9;
+    in property <color> tag-fg: #EFE8F6;
+
+    width: self.preferred-width;
+    height: self.preferred-height;
+    background: root.tag-bg;
+    border-radius: Theme.r-btn;
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        Text { text: root.text; font-size: 9px; font-weight: 700; color: root.tag-fg; }
+    }
+}
+
+component ClipCard inherits Rectangle {
+    in property <ClipEntry> item;
+    in property <int> discord-target-mb: 10;
+
+    callback play-clip(string);
+    callback compress-clip-for-discord(string);
+    callback open-clip-folder(string);
+    callback delete-clip(string);
+
+    min-width: 0px;
+    preferred-width: 0px;
+    height: 196px;
+    clip: true;
+    background: Theme.v4-surf;
+    border-radius: Theme.r-tile;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 7px;
+
+        // Miniatura (.melo-thumb)
+        Rectangle {
+            height: 98px;
+            clip: true;
+            border-radius: Theme.is-minecraft ? 0px : 14px;
+            border-width: Theme.is-minecraft ? 2px : 0px;
+            border-color: #000000;
+            background: root.item.is-discord ? @linear-gradient(135deg, #1E3E33 0%, #172026 100%)
+                                             : @linear-gradient(135deg, #33274D 0%, #1F1A2B 100%);
+
+            Rectangle {
+                width: 38px;
+                height: 38px;
+                x: Math.floor((parent.width - self.width) / 2px) * 1px;
+                y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                border-radius: Theme.is-minecraft ? 0px : 13px;
+                background: thumb-touch.has-hover ? Theme.primary-container : Theme.primary;
+                animate background { duration: 140ms; easing: ease-out; }
+                M3Icon {
+                    name: "play";
+                    icon-color: thumb-touch.has-hover ? Theme.on-primary-container : Theme.on-primary;
+                    x: Math.floor((parent.width - self.width) / 2px) * 1px;
+                    y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                }
+            }
+
+            if root.item.is-discord: ClipTag { x: 8px; y: 8px; text: "Discord"; tag-bg: #464B8A; tag-fg: #E2E5FF; }
+            ClipTag {
+                x: Math.floor((parent.width - self.width - 8px) / 1px) * 1px;
+                y: Math.floor((parent.height - self.height - 8px) / 1px) * 1px;
+                text: root.item.duration-text;
+            }
+
+            thumb-touch := TouchArea { mouse-cursor: pointer; clicked => { root.play-clip(root.item.filepath); } }
+        }
+
+        VerticalLayout {
+            spacing: 1px;
+            Text { text: root.item.filename; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+            Text { text: root.item.file-size + " · " + root.item.date-text; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            V4PillBtn {
+                horizontal-stretch: 1;
+                variant: root.item.is-discord ? "tonal" : "primary";
+                text: root.item.is-discord ? "Reproducir" : "Discord <" + root.discord-target-mb + " MB";
+                clicked => {
+                    if (root.item.is-discord) { root.play-clip(root.item.filepath); }
+                    else { root.compress-clip-for-discord(root.item.filepath); }
+                }
+            }
+            V4PillBtn { width: 34px; horizontal-stretch: 0; variant: "ghost"; icon-name: "folder"; text: ""; clicked => { root.open-clip-folder(root.item.filepath); } }
+            V4PillBtn { width: 64px; horizontal-stretch: 0; variant: "danger"; text: "Borrar"; clicked => { root.delete-clip(root.item.filepath); } }
+        }
+    }
+}
+
+export component ClipsView inherits Rectangle {
+    in property <bool> is-compact: false;
+    in property <[ClipEntry]> gallery-clips: [];
+    in property <[ClipEntry]> discord-clips: [];
+    in property <string> output-path: "";
+    in property <int> discord-target-mb: 10;
+    in-out property <int> filter-mode: 0;
+    // Paginación: renderiza de 18 en 18 para 60 FPS fluidos incluso con 300+ clips
+    in-out property <int> visible-limit: 18;
+
+    property <[ClipEntry]> active-clips: root.filter-mode == 1 ? root.discord-clips : root.gallery-clips;
+    property <int> row-count: Math.min(Math.ceil(root.active-clips.length / 2), Math.ceil(root.visible-limit / 2));
+
+    callback refresh-gallery();
+    callback open-output-folder();
+    callback play-clip(string);
+    callback compress-clip-for-discord(string);
+    callback open-clip-folder(string);
+    callback delete-clip(string);
+
+    background: Colors.transparent;
+
+    VerticalLayout {
+        // Barra superior: filtros conectados + acciones
+        HorizontalLayout {
+            padding-left: root.is-compact ? 12px : 20px;
+            padding-right: root.is-compact ? 12px : 20px;
+            padding-top: 4px;
+            padding-bottom: 8px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                width: 280px;
+                spacing: 3px;
+                V4ConnBtn {
+                    text: "Todos (" + root.gallery-clips.length + ")";
+                    is-first: true;
+                    active: root.filter-mode == 0;
+                    clicked => { root.filter-mode = 0; root.visible-limit = 18; }
+                }
+                V4ConnBtn {
+                    text: "Discord <" + root.discord-target-mb + " MB (" + root.discord-clips.length + ")";
+                    is-last: true;
+                    active: root.filter-mode == 1;
+                    clicked => { root.filter-mode = 1; root.visible-limit = 18; }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                V4PillBtn { variant: "ghost"; icon-name: "refresh"; text: "Actualizar"; clicked => { root.refresh-gallery(); } }
+                V4PillBtn { variant: "tonal"; icon-name: "folder"; text: "Abrir carpeta"; clicked => { root.open-output-folder(); } }
+            }
+        }
+
+        // Estado vacío real
+        if root.active-clips.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 12px;
+            M3Icon { name: "play"; icon-size: 32px; icon-color: Theme.on-surface-variant; x: Math.floor((parent.width - self.width) / 2px) * 1px; }
+            Text { text: root.filter-mode == 1 ? "Aún no hay clips comprimidos para Discord" : "Aún no hay clips guardados"; font-size: 13px; font-weight: 700; color: Theme.on-surface; horizontal-alignment: center; }
+            HorizontalLayout {
+                alignment: center;
+                V4PillBtn { variant: "tonal"; text: "Actualizar"; clicked => { root.refresh-gallery(); } }
+            }
+        }
+
+        if root.active-clips.length > 0: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: clips-col.preferred-height;
+
+            clips-col := VerticalLayout {
+                width: parent.width;
+                padding-left: root.is-compact ? 12px : 20px;
+                padding-right: root.is-compact ? 12px : 20px;
+                padding-bottom: 16px;
+                spacing: 10px;
+
+                // Desktop: Grid 2 columnas exacto para Todos y para Discord
+                if !root.is-compact: VerticalLayout {
+                    spacing: 10px;
+                    for r in root.row-count: HorizontalLayout {
+                        property <int> i0: r * 2;
+                        property <int> i1: r * 2 + 1;
+                        property <bool> has1: self.i1 < root.active-clips.length;
+                        height: 196px;
+                        spacing: 10px;
+
+                        ClipCard {
+                            horizontal-stretch: 1;
+                            item: root.active-clips[parent.i0];
+                            discord-target-mb: root.discord-target-mb;
+                            play-clip(p) => { root.play-clip(p); }
+                            compress-clip-for-discord(p) => { root.compress-clip-for-discord(p); }
+                            open-clip-folder(p) => { root.open-clip-folder(p); }
+                            delete-clip(p) => { root.delete-clip(p); }
+                        }
+                        if self.has1: ClipCard {
+                            horizontal-stretch: 1;
+                            item: root.active-clips[parent.i1];
+                            discord-target-mb: root.discord-target-mb;
+                            play-clip(p) => { root.play-clip(p); }
+                            compress-clip-for-discord(p) => { root.compress-clip-for-discord(p); }
+                            open-clip-folder(p) => { root.open-clip-folder(p); }
+                            delete-clip(p) => { root.delete-clip(p); }
+                        }
+                        if !self.has1: Rectangle { horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; background: Colors.transparent; }
+                    }
+                }
+
+                // Compacto / Vertical 9:16: 1 columna paginada
+                if root.is-compact: VerticalLayout {
+                    spacing: 10px;
+                    for i in Math.min(root.active-clips.length, root.visible-limit): ClipCard {
+                        width: 100%;
+                        item: root.active-clips[i];
+                        discord-target-mb: root.discord-target-mb;
+                        play-clip(p) => { root.play-clip(p); }
+                        compress-clip-for-discord(p) => { root.compress-clip-for-discord(p); }
+                        open-clip-folder(p) => { root.open-clip-folder(p); }
+                        delete-clip(p) => { root.delete-clip(p); }
+                    }
+                }
+
+                // Botón paginación para evitar renderizar cientos de tarjetas a la vez
+                if root.visible-limit < root.active-clips.length: HorizontalLayout {
+                    padding-top: 6px;
+                    alignment: center;
+                    V4PillBtn {
+                        variant: "tonal";
+                        text: "Cargar más clips (" + (root.active-clips.length - root.visible-limit) + " restantes)";
+                        clicked => { root.visible-limit += 18; }
+                    }
+                }
+            }
+        }
+    }
+}

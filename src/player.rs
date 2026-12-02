@@ -215,7 +215,7 @@ impl PlayerRuntime {
         let video_child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
         let audio_child: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
 
-        let (preview_width, preview_height) = compute_preview_size(meta.width, meta.height, 960);
+        let (preview_width, preview_height) = compute_preview_size(meta.width, meta.height, 720);
         let state = Arc::clone(&self.state);
         let cancel_video = Arc::clone(&cancel);
         let video_slot = Arc::clone(&video_child);
@@ -236,7 +236,7 @@ impl PlayerRuntime {
                 .arg("-an")
                 .arg("-vf")
                 .arg(format!(
-                    "scale={}:{}:flags=fast_bilinear,fps=30",
+                    "scale={}:{}:flags=fast_bilinear,fps=60",
                     preview_width, preview_height
                 ))
                 .arg("-pix_fmt")
@@ -268,7 +268,7 @@ impl PlayerRuntime {
                     return;
                 }
             };
-            let Some(mut stdout) = child.stdout.take() else {
+            let Some(stdout) = child.stdout.take() else {
                 let _ = child.kill();
                 let _ = child.wait();
                 return;
@@ -283,8 +283,9 @@ impl PlayerRuntime {
             }
 
             let frame_size = preview_width as usize * preview_height as usize * 3;
+            let mut stdout = std::io::BufReader::with_capacity(frame_size.max(65536), stdout);
             let mut frame = vec![0u8; frame_size];
-            let anchor = Instant::now();
+            let mut anchor: Option<Instant> = None;
             let mut frame_index = 0u64;
             let mut last_state_emit = Instant::now();
             loop {
@@ -308,8 +309,9 @@ impl PlayerRuntime {
                         break;
                     }
                 }
-                let target = start_pos + frame_index as f32 / 30.0;
-                let elapsed_secs = anchor.elapsed().as_secs_f32();
+                let anchor_now = *anchor.get_or_insert_with(Instant::now);
+                let target = start_pos + frame_index as f32 / 60.0;
+                let elapsed_secs = anchor_now.elapsed().as_secs_f32();
                 let mut skipped = false;
                 if elapsed_secs < target - start_pos {
                     let mut remaining = target - start_pos - elapsed_secs;
@@ -317,7 +319,7 @@ impl PlayerRuntime {
                         if cancel_video.load(Ordering::SeqCst) {
                             break;
                         }
-                        let step = remaining.min(0.015);
+                        let step = remaining.min(0.008);
                         thread::sleep(Duration::from_secs_f32(step));
                         remaining -= step;
                     }

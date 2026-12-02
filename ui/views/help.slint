@@ -1,0 +1,104 @@
+// sane-rec v0.9.0 — Guía y novedades 1:1 Master Blueprint HTML v4
+// Grupos Android 16 Split-Corner (.a16-group / .a16-row) + primitivos v4_ui
+import { Theme } from "../theme.slint";
+import { V4ConnBtn, V4PillBtn, V4A16Row } from "../v4_ui.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Fila compacta: título + subtítulo a la izquierda, CTA a la derecha.
+component HelpRow inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> sub: "";
+    spacing: 10px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 1px;
+        Text { text: root.title; font-size: 13px; font-weight: 600; color: Theme.on-surface; wrap: word-wrap; }
+        Text { text: root.sub; font-size: 11px; color: Theme.on-surface-variant; wrap: word-wrap; }
+    }
+    @children
+}
+
+export component HelpView inherits Rectangle {
+    in property <bool> is-compact: false;
+    in property <bool> is-windows: false;
+    in-out property <int> guide-subtab: 0;
+    in property <string> changelog-text: "";
+    in property <string> shortcut-save: "F10";
+    in property <string> shortcut-record: "F9";
+    in property <string> app-version: "v0.9.0";
+
+    callback open-capture-modal();
+    callback open-audio-modal();
+    callback open-clips-view();
+    callback open-settings-view();
+    callback open-logs-folder();
+    callback open-github-repo();
+
+    sv := ScrollView {
+        width: 100%; height: 100%;
+        content-width: self.visible-width;
+        content-height: content.preferred-height + 20px;
+
+        content := VerticalLayout {
+            width: sv.visible-width;
+            padding-top: 4px; padding-left: 20px; padding-right: 20px; padding-bottom: 16px;
+            spacing: 10px;
+
+            // Selector conectado (.m3-conn)
+            HorizontalLayout {
+                width: 240px;
+                spacing: 3px;
+                V4ConnBtn { text: "Guía rápida"; active: root.guide-subtab == 0; is-first: true; clicked => { root.guide-subtab = 0; } }
+                V4ConnBtn { text: "Novedades"; active: root.guide-subtab == 1; is-last: true; clicked => { root.guide-subtab = 1; } }
+            }
+
+            // SUBTAB 0 — Guía rápida
+            if root.guide-subtab == 0: VerticalLayout {
+                spacing: 3px;
+
+                V4A16Row {
+                    is-first: true;
+                    HelpRow { title: "1. Elige tu pantalla (16:9 o Vertical 9:16) o ventana"; sub: "Toca el mosaico Pantalla en Inicio para seleccionar tu captura";
+                        V4PillBtn { variant: "primary"; text: "Abrir Pantallas →"; clicked => { root.open-capture-modal(); } }
+                    }
+                }
+
+                V4A16Row {
+                    HelpRow { title: "2. Ajusta Audio del PC y Micrófono"; sub: "Mezclador PipeWire/WASAPI con VU meter y pistas separadas";
+                        V4PillBtn { variant: "primary"; text: "Abrir Sonido →"; clicked => { root.open-audio-modal(); } }
+                    }
+                }
+
+                V4A16Row {
+                    HelpRow { title: "3. Clipea con " + root.shortcut-save + " y comparte en Discord (<10 MB)"; sub: "Clip original → Comprimir <10 MB → Ctrl + V en Discord";
+                        V4PillBtn { variant: "tonal"; text: "Ir a Clips →"; clicked => { root.open-clips-view(); } }
+                    }
+                }
+
+                V4A16Row {
+                    is-last: true;
+                    HelpRow { title: "¿Pantalla negra o atajos bloqueados?"; sub: "Usa Borderless en Windows o revisa crash.log en Soporte";
+                        V4PillBtn { variant: "ghost"; text: "Ir a Soporte →"; clicked => { root.open-settings-view(); } }
+                    }
+                }
+            }
+
+            // SUBTAB 1 — Novedades / changelog real
+            if root.guide-subtab == 1: V4A16Row {
+                is-first: true;
+                is-last: true;
+                VerticalLayout {
+                    spacing: 6px;
+                    Text { text: "Novedades de sane-rec " + root.app-version; font-size: 13px; font-weight: 600; color: Theme.primary; overflow: elide; }
+                    chg := ScrollView {
+                        height: root.is-compact ? 300px : 420px;
+                        VerticalLayout {
+                            width: chg.visible-width;
+                            Text { width: parent.width; text: root.changelog-text; font-size: 12px; color: Theme.on-surface-variant; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
