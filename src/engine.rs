@@ -308,14 +308,32 @@ impl ReplayEngine {
             _ => a.0.cmp(&b.0),
         });
 
-        // 1. Podar si excede la duración requerida + 8 segundos de margen
+        // 1. Podar segmentos demasiado antiguos por edad real (mtime respecto al más reciente)
+        // Esto evita segmentos zombis de hace minutos si el muxer segment usa segment_time=2s.
+        let max_age_secs = (duration_secs as u64).saturating_add(14);
+        if let Some(newest_time) = segments.last().and_then(|s| s.1) {
+            while segments.len() > 3 {
+                let is_stale = segments[0]
+                    .1
+                    .and_then(|oldest| newest_time.duration_since(oldest).ok())
+                    .map(|age| age.as_secs() > max_age_secs)
+                    .unwrap_or(false);
+                if !is_stale {
+                    break;
+                }
+                let oldest = segments.remove(0);
+                let _ = std::fs::remove_file(&oldest.0);
+            }
+        }
+
+        // 2. Podar si excede la duración requerida + 8 segmentos de margen
         let max_keep = (duration_secs as usize) + 8;
         while segments.len() > max_keep {
             let oldest = segments.remove(0);
             let _ = std::fs::remove_file(&oldest.0);
         }
 
-        // 2. Podar si la suma total en RAM excede max_memory_mb
+        // 3. Podar si la suma total en RAM excede max_memory_mb
         let max_bytes = (max_memory_mb as u64) * 1024 * 1024;
         let mut total_bytes: u64 = segments.iter().map(|s| s.2).sum();
         while total_bytes > max_bytes && segments.len() > 3 {
@@ -593,6 +611,11 @@ impl ReplayEngine {
         let mut cmd = new_hidden_command("wf-recorder");
         cmd.arg("-y");
 
+        // Tasa de cuadros constante explícita (idéntica a grabación continua):
+        // sin -r, wf-recorder opera en modo damage-driven VFR y cae a 25-40 FPS en juegos/menus.
+        let fps = if config.video.fps == 0 { 60 } else { config.video.fps };
+        cmd.args(["-r", &format!("{}", fps)]);
+
         // Configuración de destino (monitor o geometría)
         apply_target_args(&mut cmd, &config.video.target);
 
@@ -602,28 +625,21 @@ impl ReplayEngine {
         // Perfil de codificación
         apply_profile_args(&mut cmd, config);
 
-        // Segmenter en RAM con microsegmentos de 1 segundo e intervalo keyint exacto de 1 segundo en formato MPEG-TS:
-        let wrap_n = config.replay.duration_secs + 10;
+        // Segmenter MPEG-TS en RAM: wf-recorder solo acepta opciones de códec vía -p
+        // (el muxer `segment` de FFmpeg corta limpiamente cada ~2s en keyframes con g=fps).
         let seg_pattern = format!("{}/seg_%05d.ts", self.buffer_dir.display());
+        let gop = format!("g={}", fps);
 
-        cmd.args([
-            "-m",
-            "segment",
-            "-p",
-            "segment_time=1",
-            "-p",
-            &format!("segment_wrap={}", wrap_n),
-            "-p",
-            "reset_timestamps=1",
-            "-p",
-            "keyint=60",
-            "-p",
-            "g=60",
-            "-p",
-            "tune=zerolatency",
-            "-f",
-            &seg_pattern,
-        ]);
+        cmd.args(["-m", "segment", "-p", &gop]);
+
+        // keyint / tune=zerolatency son específicos de libx264; no ensuciar h264_vaapi/nvenc.
+        let uses_x264 = config.profile.active_profile == "sane-safe"
+            || (config.profile.active_profile == "custom" && config.video.codec.contains("264") && !config.video.codec.contains("vaapi") && !config.video.codec.contains("nvenc") && !config.video.codec.contains("qsv"));
+        if uses_x264 {
+            cmd.args(["-p", &format!("keyint={}", fps), "-p", "tune=zerolatency"]);
+        }
+
+        cmd.args(["-f", &seg_pattern]);
 
         cmd.stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null());
@@ -1847,6 +1863,48 @@ impl ReplayEngine {
 
         // 4. Concatena los segmentos en RAM hacia el archivo staging con recuperación automática
         let run_concat = |segs: &[PathBuf]| -> std::result::Result<(), String> {
+            let all_ts = !segs.is_empty()
+                && segs
+                    .iter()
+                    .all(|s| s.extension().and_then(|e| e.to_str()) == Some("ts"));
+
+            // Para segmentos MPEG-TS (.ts): concatenación binaria por protocolo `concat:a|b|...`
+            // con +genpts+discardcorrupt evita los errores `Invalid NAL unit size` / `missing picture`
+            // que el demuxer `-f concat` provoca con streams VA-API sin reset_timestamps.
+            if all_ts {
+                let concat_url = format!(
+                    "concat:{}",
+                    segs.iter()
+                        .map(|s| s.to_string_lossy().replace('\\', "/"))
+                        .collect::<Vec<_>>()
+                        .join("|")
+                );
+                let ts_res = new_hidden_command(resolve_binary("ffmpeg"))
+                    .args(["-y", "-fflags", "+genpts+discardcorrupt", "-i", &concat_url])
+                    .args([
+                        "-c",
+                        "copy",
+                        "-bsf:a",
+                        "aac_adtstoasc",
+                        "-avoid_negative_ts",
+                        "make_zero",
+                        "-movflags",
+                        "+faststart",
+                    ])
+                    .arg(&staging_file)
+                    .output();
+
+                if let Ok(ref o) = ts_res {
+                    if o.status.success()
+                        && std::fs::metadata(&staging_file)
+                            .map(|m| m.len() > 0)
+                            .unwrap_or(false)
+                    {
+                        return Ok(());
+                    }
+                }
+            }
+
             let mut list_content = String::new();
             for seg in segs {
                 let seg_str = seg.to_string_lossy().replace('\\', "/");
@@ -1858,9 +1916,27 @@ impl ReplayEngine {
 
             // Primer intento con -bsf:a aac_adtstoasc (requerido para empaquetar AAC de MPEG-TS en MP4)
             let res = new_hidden_command(resolve_binary("ffmpeg"))
-                .args(["-y", "-f", "concat", "-safe", "0", "-i"])
+                .args([
+                    "-y",
+                    "-fflags",
+                    "+genpts+discardcorrupt",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                ])
                 .arg(&list_file)
-                .args(["-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart"])
+                .args([
+                    "-c",
+                    "copy",
+                    "-bsf:a",
+                    "aac_adtstoasc",
+                    "-avoid_negative_ts",
+                    "make_zero",
+                    "-movflags",
+                    "+faststart",
+                ])
                 .arg(&staging_file)
                 .output();
 
@@ -1904,6 +1980,32 @@ impl ReplayEngine {
 
         let mut selected_segments = segments.clone();
         drop_active_trailing_segment(&mut selected_segments);
+
+        // Filtrar segmentos obsoletos/discontinuos (ej. > duration_secs + 15s respecto al más reciente)
+        // para que nunca se mezclen segmentos viejos con saltos de minutos en el clip final.
+        if selected_segments.len() > 2 {
+            let max_window = (duration_secs as u64).saturating_add(15);
+            if let Some(newest_t) = selected_segments
+                .last()
+                .and_then(|p| p.metadata().and_then(|m| m.modified()).ok())
+            {
+                let recent: Vec<PathBuf> = selected_segments
+                    .iter()
+                    .filter(|p| {
+                        p.metadata()
+                            .and_then(|m| m.modified())
+                            .ok()
+                            .and_then(|t| newest_t.duration_since(t).ok())
+                            .map(|age| age.as_secs() <= max_window)
+                            .unwrap_or(true)
+                    })
+                    .cloned()
+                    .collect();
+                if !recent.is_empty() {
+                    selected_segments = recent;
+                }
+            }
+        }
         let concat_res = match run_concat(&selected_segments) {
             Ok(()) => Ok(()),
             Err(err_msg) => {
@@ -1986,11 +2088,20 @@ impl ReplayEngine {
         // Si el modo benchmark está activo, genera el informe exhaustivo .benchmark.txt
         let current_cfg = Config::load().unwrap_or_else(|_| self.config());
         if current_cfg.storage.benchmark_mode {
+            let cmd_probe = self.build_replay_command(&current_cfg);
+            let effective_cmd = format!(
+                "wf-recorder {}",
+                cmd_probe
+                    .get_args()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
             let ctx = crate::benchmark::BenchmarkContext {
                 output_path: &output_path,
                 config: &current_cfg,
                 encoder_stderr: None,
-                executed_command: None,
+                executed_command: Some(&effective_cmd),
                 capture_backend: "Wayland / PipeWire (RAM Ring Buffer)",
                 is_replay_clip: true,
                 elapsed_duration: Some(Duration::from_secs(current_cfg.replay.duration_secs as u64)),
