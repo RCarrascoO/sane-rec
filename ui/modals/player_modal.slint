@@ -9,10 +9,10 @@ export component PlayerModal inherits Rectangle {
     in property <string> player-path: "";
     in property <image> player-frame;
     in property <bool> player-playing: false;
-    in-out property <float> player-position: 0.0;
+    in property <float> player-position: 0.0;
     in property <float> player-duration: 0.0;
     in property <string> player-time-text: "00:00 / 00:00";
-    in-out property <float> player-volume: 1.0;
+    in property <float> player-volume: 1.0;
     in property <bool> player-muted: false;
 
     callback player-toggle-play();
@@ -89,7 +89,7 @@ export component PlayerModal inherits Rectangle {
             M3Slider {
                 minimum: 0.0;
                 maximum: Math.max(root.player-duration, 0.1);
-                value <=> root.player-position;
+                value: root.player-position;
                 changed(val) => { root.player-seek(val); }
             }
 
@@ -122,7 +122,7 @@ export component PlayerModal inherits Rectangle {
                     width: 110px;
                     minimum: 0.0;
                     maximum: 1.0;
-                    value <=> root.player-volume;
+                    value: root.player-volume;
                     changed(val) => { root.player-set-volume(val); }
                 }
             }

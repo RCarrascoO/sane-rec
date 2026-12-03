@@ -1,5 +1,12 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.9.1 - 2026-12-02 — Hotfix
+- **Fix corrupción de Replay en Linux/Wayland (`src/engine.rs`, `src/main.rs`):** Añadido guard atómico `compare_exchange` + `SavingResetGuard` (RAII) + debounce de `1200 ms` y escritura atómica vía archivo temporal + `rename` en `save_clip()`, eliminando la condición de carrera donde Niri + `evdev` disparaban dos `ffmpeg` simultáneos sobre el mismo `.mp4`.
+- **Framerate constante 60 FPS y audio AAC sano en Replay (`src/engine.rs`):** Restaurado `-r {fps}` en `build_replay_command`, poda por edad real (`mtime`) en `/dev/shm`, concatenación binaria MPEG-TS (`concat:`), recorte final `-sseof` con `-c:v copy -c:a aac -b:a 192k -af aresample=async=1:first_pts=0`, y guard anti self-loopback en `setup_dual_audio` (PipeWire / EasyEffects).
+- **Compresión Discord <10 MB atómica y sin XRUNs (`src/compressor.rs`):** Escritura atómica en `.tmp.<pid>.mp4` + `rename` (borrado automático en error), cola serializada (`COMPRESS_LOCK`) y prioridad baja (`nice -n 15` en Linux) para no interferir con Discord/EasyEffects al guardar varios clips seguidos.
+- **Fix barra de progreso del reproductor (`ui/modals/player_modal.slint`, `src/main.rs`):** Corregido el binding de `M3Slider` (`value: root.player-position`) y reset de `player_duration` al abrir clips nuevos.
+- **Pop-out de bienvenida por versión (`ui/modals/welcome_modal.slint`):** Actualizado para `v0.9.1 · Hotfix` invitando a explorar los ajustes y temas.
+
 ## v0.9.0 - 2026-12-01 — Front Update
 - **Rework completo de Frontend y UX (`ui/views/`, `ui/modals/`, `ui/v4_ui.slint`):** Rediseño modular desde cero en Slint 1.8 pasando de 6 pestañas a **3 vistas claras** (*Inicio*, *Clips*, *Ajustes*) + *Ayuda rápida* y soporte adaptable para ventanas estrechas y monitores verticales (`9:16` Hyprland / Niri).
 - **Galería rápida en cuadrícula y Reproductor a 60 FPS (`ui/views/clips.slint`, `src/player.rs`, `src/main.rs`):** Grid de 2 columnas con paginación ligera (60 FPS fluidos con cientos de clips), filtro dedicado *Discord <10 MB (N)* y reproductor embebido optimizado a `720px · 60 FPS` reales con `BufReader` y `SharedPixelBuffer` fuera del event loop UI.

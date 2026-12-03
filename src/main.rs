@@ -1431,6 +1431,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_player_path(target.to_string_lossy().as_ref().into());
                 ui.set_player_playing(true);
                 ui.set_player_position(0.0);
+                ui.set_player_duration(0.0);
                 ui.set_player_time_text("00:00 / 00:00".into());
             }
 
@@ -1500,7 +1501,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let clip_player_clone = clip_player.clone();
+        let ui_weak = ui.as_weak();
         ui.on_player_seek(move |pos| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_player_position(pos);
+            }
             clip_player_clone.seek(pos);
         });
     }

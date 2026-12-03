@@ -100,7 +100,7 @@ export component WelcomeModal inherits Rectangle {
                                 padding-left: 8px;
                                 padding-right: 8px;
                                 Text {
-                                    text: root.app-version + " · Front Update";
+                                    text: root.app-version + " · Hotfix";
                                     font-size: 10px;
                                     font-weight: 800;
                                     color: Theme.on-primary-container;
@@ -111,7 +111,7 @@ export component WelcomeModal inherits Rectangle {
                     }
 
                     Text {
-                        text: "¡Bienvenido a sane-rec " + root.app-version + "!";
+                        text: "¡sane-rec " + root.app-version + " ya está aquí!";
                         font-family: Theme.display-font;
                         font-size: 18px;
                         font-weight: 800;
@@ -122,7 +122,7 @@ export component WelcomeModal inherits Rectangle {
             }
 
             Text {
-                text: "Rediseñamos toda la interfaz desde cero pensando en la comodidad: menos menús, cero jerga innecesaria y todo lo importante a un clic, manteniendo el motor CPU-First intacto.";
+                text: "Esta es una actualización hotfix enfocada en estabilidad al clipear y comprimir. Aprovecha para explorar la interfaz renovada, probar los temas Día / Noche y ajustar el perfil ideal para tu PC.";
                 font-size: 11px;
                 color: Theme.on-surface-variant;
                 wrap: word-wrap;
@@ -134,25 +134,25 @@ export component WelcomeModal inherits Rectangle {
 
                 WelcomeHighlight {
                     is-first: true;
-                    icon-name: "dashboard";
-                    title: "Interfaz renovada en 3 vistas claras";
-                    desc: "Inicio, Clips y Ajustes con soporte adaptable para ventanas verticales (9:16) y monitores múltiples.";
-                }
-                WelcomeHighlight {
-                    icon-name: "play";
-                    title: "Galería rápida en cuadrícula y reproductor a 60 FPS";
-                    desc: "Navega cientos de clips sin tirones, filtra los de Discord <10 MB y previsualiza a 60 FPS fluidos.";
+                    icon-name: "bolt";
+                    title: "Clips instantáneos limpios a 60 FPS";
+                    desc: "Corregimos la doble escritura en atajos globales (Niri/Wayland) y fijamos framerate constante en el búfer en RAM.";
                 }
                 WelcomeHighlight {
                     icon-name: "volume_up";
-                    title: "Audio en vivo y captura visual";
-                    desc: "Medidores VU suaves en tiempo real, mezclador por pestañas (PC / Micrófono / Pistas) y selector de pantallas 16:9 / 9:16.";
+                    title: "Audio estable y compresión Discord segura";
+                    desc: "Saneamiento AAC al recortar, protección anti-loopback en PipeWire/EasyEffects y escritura atómica en baja prioridad para Discord <10 MB.";
+                }
+                WelcomeHighlight {
+                    icon-name: "play";
+                    title: "Reproductor embebido afinado";
+                    desc: "Corregimos la barra de progreso al abrir clips nuevos para una vista previa fluida a 60 FPS.";
                 }
                 WelcomeHighlight {
                     is-last: true;
                     icon-name: "tune";
-                    title: "Temas renovados + RutaAhorro (Día y Noche)";
-                    desc: "Alterna modo Día / Noche al instante en Pixel y RutaAhorro, o elige OLED, Minecraft Ore UI y Fortnite Discovery.";
+                    title: "Explora los temas y opciones";
+                    desc: "Prueba el modo Día / Noche en Pixel y RutaAhorro, revisa tu calidad de video en Ajustes y configura tus atajos favoritos.";
                 }
             }
 

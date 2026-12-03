@@ -96,9 +96,12 @@ pub fn compress_to_target_size(
     if target_mb <= 0.0 {
         return Err("Tamaño objetivo inválido".into());
     }
+
+    let tmp_path = output_path.with_extension(format!("tmp.{}.mp4", std::process::id()));
+
     if input_len <= (target_mb * 1024.0 * 1024.0) as u64 {
         if input_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4")) {
-            std::fs::copy(input_path, output_path)
+            std::fs::copy(input_path, &tmp_path)
                 .map_err(|e| format!("Error en bypass copy: {}", e))?;
         } else {
             let mut cmd = Command::new(crate::discovery::resolve_binary("ffmpeg"));
@@ -107,13 +110,20 @@ pub fn compress_to_target_size(
                 use std::os::windows::process::CommandExt;
                 cmd.creation_flags(0x08000000);
             }
-            let out = cmd.args(["-y", "-i"]).arg(input_path)
-                .args(["-c", "copy", "-movflags", "+faststart"]).arg(output_path)
+            let out = cmd.args(["-y", "-err_detect", "ignore_err", "-fflags", "+genpts+discardcorrupt", "-i"]).arg(input_path)
+                .args(["-c", "copy", "-movflags", "+faststart"]).arg(&tmp_path)
                 .output().map_err(|e| format!("Error en bypass remux: {}", e))?;
             if !out.status.success() {
+                let _ = std::fs::remove_file(&tmp_path);
                 return Err("Error en ffmpeg al remuxear".into());
             }
         }
+
+        std::fs::rename(&tmp_path, output_path).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp_path);
+            format!("Error al renombrar archivo bypass final: {}", e)
+        })?;
+
         return Ok(output_path.to_path_buf());
     }
 
@@ -133,13 +143,21 @@ pub fn compress_to_target_size(
     };
 
     let binary = crate::discovery::resolve_binary("ffmpeg");
-    let mut cmd = Command::new(binary);
+    let mut cmd = if cfg!(target_os = "linux") {
+        let mut c = Command::new("nice");
+        c.arg("-n").arg("15").arg(&binary);
+        c
+    } else {
+        Command::new(binary)
+    };
+
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    cmd.args(["-y", "-i"]).arg(input_path);
+
+    cmd.args(["-y", "-err_detect", "ignore_err", "-fflags", "+genpts+discardcorrupt", "-i"]).arg(input_path);
     if let Some(ref wm_path) = watermark_path {
         cmd.arg("-i").arg(wm_path);
     }
@@ -169,17 +187,38 @@ pub fn compress_to_target_size(
             "aac",
             "-b:a",
             &b_a,
+            "-af",
+            "aresample=async=1:first_pts=0",
             "-movflags",
             "+faststart",
         ])
-        .arg(output_path)
+        .arg(&tmp_path)
         .output()
-        .map_err(|e| format!("Fallo al ejecutar ffmpeg para compresión: {}", e))?;
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp_path);
+            format!("Fallo al ejecutar ffmpeg para compresión: {}", e)
+        })?;
 
     if !status.status.success() {
+        let _ = std::fs::remove_file(&tmp_path);
         let err = String::from_utf8_lossy(&status.stderr);
         return Err(format!("Error en ffmpeg al comprimir: {}", err));
     }
+
+    let meta = tmp_path.metadata().map_err(|e| {
+        let _ = std::fs::remove_file(&tmp_path);
+        format!("Error al verificar archivo temporal: {}", e)
+    })?;
+
+    if meta.len() == 0 {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err("El archivo comprimido está vacío".into());
+    }
+
+    std::fs::rename(&tmp_path, output_path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp_path);
+        format!("Error al renombrar archivo final: {}", e)
+    })?;
 
     Ok(output_path.to_path_buf())
 }
@@ -193,6 +232,9 @@ pub fn spawn_discord_compression(input_path: PathBuf, target_mb: u32) {
     }
 
     std::thread::spawn(move || {
+        static COMPRESS_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+        let _lock = COMPRESS_LOCK.get_or_init(|| std::sync::Mutex::new(())).lock().unwrap();
+
         let output_path = get_discord_clip_path(&input_path);
         match compress_to_target_size(&input_path, &output_path, target_mb as f64) {
             Ok(out) => {
@@ -292,6 +334,36 @@ mod tests {
             assert!(output_transcoded.exists());
             let trans_meta = output_transcoded.metadata().unwrap();
             assert!(trans_meta.len() > 0);
+        }
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_compress_error_cleanup() {
+        let temp_dir = std::env::temp_dir().join(format!("sane_rec_cleanup_test_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&temp_dir);
+
+        let input_file = temp_dir.join("input.mp4");
+        let output_file = temp_dir.join("output_discord.mp4");
+
+        // Crear un archivo de entrada que ffmpeg no pueda leer (> 1024 bytes para pasar el check inicial)
+        std::fs::write(&input_file, vec![0u8; 2048]).unwrap();
+
+        // Intentar comprimir - debería fallar en FFmpeg (usamos target_mb muy bajo para forzar compresión)
+        let res = compress_to_target_size(&input_file, &output_file, 0.0001);
+        assert!(res.is_err());
+
+        // Verificar que NO existe el archivo de salida
+        assert!(!output_file.exists(), "El archivo de salida NO debería existir tras un error");
+
+        // Verificar que no quedan archivos temporales .mp4
+        for entry in std::fs::read_dir(&temp_dir).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "mp4") && path != input_file {
+                panic!("Se encontró un archivo residual: {:?}", path);
+            }
         }
 
         let _ = std::fs::remove_dir_all(&temp_dir);

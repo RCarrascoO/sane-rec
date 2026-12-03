@@ -95,6 +95,13 @@ impl std::error::Error for EngineError {
     }
 }
 
+impl EngineError {
+    /// `true` si el error indica un guardado duplicado (p. ej. atajo Niri + evdev disparados a la vez).
+    pub fn is_duplicate_save(&self) -> bool {
+        matches!(self, EngineError::Custom(m) if m == SAVE_IN_PROGRESS_MSG || m == SAVE_DEBOUNCED_MSG)
+    }
+}
+
 impl From<std::io::Error> for EngineError {
     fn from(e: std::io::Error) -> Self {
         EngineError::Io(e)
@@ -102,6 +109,19 @@ impl From<std::io::Error> for EngineError {
 }
 
 pub type Result<T> = std::result::Result<T, EngineError>;
+
+const SAVE_IN_PROGRESS_MSG: &str = "Ya se está guardando un replay";
+const SAVE_DEBOUNCED_MSG: &str = "Replay ya guardado hace un instante";
+const SAVE_DEBOUNCE: Duration = Duration::from_millis(1200);
+
+/// Libera `is_saving` al salir de `save_clip` por cualquier camino.
+struct SavingResetGuard<'a>(&'a AtomicBool);
+
+impl Drop for SavingResetGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
 
 /// Motor principal de sane-rec para repetición instantánea y grabación continua con `wf-recorder`.
 pub struct ReplayEngine {
@@ -117,6 +137,7 @@ pub struct ReplayEngine {
     replay_session: Arc<std::sync::atomic::AtomicU64>,
     start_lock: Mutex<()>,
     is_saving: Arc<AtomicBool>,
+    last_save_instant: Mutex<Option<Instant>>,
     #[allow(dead_code)]
     win_ram_buffer: Arc<Mutex<std::collections::VecDeque<(Instant, Arc<Vec<u8>>)>>>,
     #[allow(dead_code)]
@@ -213,6 +234,7 @@ impl ReplayEngine {
             replay_session: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             start_lock: Mutex::new(()),
             is_saving: Arc::new(AtomicBool::new(false)),
+            last_save_instant: Mutex::new(None),
             win_ram_buffer: Arc::new(Mutex::new(std::collections::VecDeque::new())),
             win_replay_session: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             win_gain_system: Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())),
@@ -420,9 +442,28 @@ impl ReplayEngine {
         self.audio_modules.lock().unwrap().clone()
     }
 
+    /// Detecta si el sink/fuente de escritorio o micrófono apunta al propio mezclador `sane_rec_mix`.
+    fn is_self_loopback_source(desktop_sink: &str, mic_source: &str) -> bool {
+        const MIX: &str = "sane_rec_mix";
+        let desktop_monitor = if desktop_sink.ends_with(".monitor") {
+            desktop_sink.to_string()
+        } else {
+            format!("{}.monitor", desktop_sink)
+        };
+        desktop_sink == MIX
+            || desktop_monitor == "sane_rec_mix.monitor"
+            || mic_source == "sane_rec_mix.monitor"
+    }
+
     /// Configura el mezclador dual PipeWire creando un null-sink virtual y loopbacks.
     /// Retorna el nombre del monitor mezclado (`sane_rec_mix.monitor`) si tuvo éxito.
     fn setup_dual_audio(&self, desktop_sink: &str, mic_source: &str) -> Option<String> {
+        // Guard anti self-loopback: jamás realimentar sane_rec_mix hacia sí mismo (EasyEffects/PipeWire)
+        if Self::is_self_loopback_source(desktop_sink, mic_source) {
+            self.cleanup_audio_modules();
+            return None;
+        }
+
         // Si los módulos ya están cargados (p. ej. por coexistencia con grabación continua), se reutilizan
         {
             let loaded = self.audio_modules.lock().unwrap();
@@ -1809,6 +1850,18 @@ impl ReplayEngine {
     /// Guarda un replay del búfer actual concatenando segmentos en RAM a alta velocidad con ffmpeg en Linux.
     #[cfg(target_os = "linux")]
     pub fn save_clip(&self) -> Result<PathBuf> {
+        if self.is_saving.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return Err(EngineError::Custom(SAVE_IN_PROGRESS_MSG.into()));
+        }
+        let _saving_guard = SavingResetGuard(&self.is_saving);
+        {
+            let mut last = self.last_save_instant.lock().unwrap();
+            if last.map_or(false, |t| t.elapsed() < SAVE_DEBOUNCE) {
+                return Err(EngineError::Custom(SAVE_DEBOUNCED_MSG.into()));
+            }
+            *last = Some(Instant::now());
+        }
+
         // 1. Escanea los segmentos seg_* (ts, mp4, mkv) en el directorio de búfer con tamaño > 0
         let mut segments = self.scan_segments()?;
         if segments.is_empty() {
@@ -1851,7 +1904,6 @@ impl ReplayEngine {
         // 3. Determina el destino final
         let config = self.config();
         if let Err(e) = config.ensure_output_dir() {
-            self.is_saving.store(false, Ordering::SeqCst);
             return Err(EngineError::Io(std::io::Error::new(std::io::ErrorKind::Other, e.to_string())));
         }
 
@@ -1860,6 +1912,8 @@ impl ReplayEngine {
             .to_string();
         let filename = format!("{}.{}", timestamp, config.storage.format);
         let output_path = config.storage.output_dir.join(filename);
+        let tmp_output =
+            output_path.with_extension(format!("saving.{}.{}", unique_id, config.storage.format));
 
         // 4. Concatena los segmentos en RAM hacia el archivo staging con recuperación automática
         let run_concat = |segs: &[PathBuf]| -> std::result::Result<(), String> {
@@ -2029,7 +2083,6 @@ impl ReplayEngine {
 
         if let Err(err_msg) = concat_res {
             let _ = std::fs::remove_file(&staging_file);
-            self.is_saving.store(false, Ordering::SeqCst);
             crate::crash_handler::write_crash_report(
                 "Error de concatenación en ffmpeg al guardar replay",
                 &err_msg,
@@ -2043,36 +2096,61 @@ impl ReplayEngine {
         // 5. Recorta de forma exacta los últimos duration_secs usando -sseof (0 pérdida, ultra-rápido)
         let trim_arg = format!("-{}", duration_secs);
         let trim_res = new_hidden_command(resolve_binary("ffmpeg"))
-            .args(["-y", "-sseof", &trim_arg, "-i"])
+            .args([
+                "-y",
+                "-sseof",
+                &trim_arg,
+                "-err_detect",
+                "ignore_err",
+                "-fflags",
+                "+genpts+discardcorrupt",
+                "-i",
+            ])
             .arg(&staging_file)
             .args([
-                "-c",
+                "-c:v",
                 "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-af",
+                "aresample=async=1:first_pts=0",
                 "-avoid_negative_ts",
                 "make_zero",
                 "-movflags",
                 "+faststart",
             ])
-            .arg(&output_path)
+            .arg(&tmp_output)
             .output();
 
         let _ = std::fs::remove_file(&staging_file);
-        self.is_saving.store(false, Ordering::SeqCst);
 
         let trim_out = match trim_res {
             Ok(o) => o,
             Err(e) => {
+                let _ = std::fs::remove_file(&tmp_output);
                 return Err(EngineError::Io(e));
             }
         };
 
         if !trim_out.status.success() {
+            let _ = std::fs::remove_file(&tmp_output);
             let err_msg = String::from_utf8_lossy(&trim_out.stderr);
             crate::crash_handler::write_crash_report("Error de recorte (-sseof) en ffmpeg al guardar replay", &err_msg);
             return Err(EngineError::FfmpegError(format!(
                 "ffmpeg trim error: {}",
                 err_msg
             )));
+        }
+
+        if !std::fs::metadata(&tmp_output).map(|m| m.len() > 0).unwrap_or(false) {
+            let _ = std::fs::remove_file(&tmp_output);
+            return Err(EngineError::FfmpegError("ffmpeg trim error: salida vacía".into()));
+        }
+        if let Err(e) = std::fs::rename(&tmp_output, &output_path) {
+            let _ = std::fs::remove_file(&tmp_output);
+            return Err(EngineError::Io(e));
         }
 
         // 5. Lanza la notificación de escritorio y reproduce sonido de confirmación
@@ -2124,6 +2202,18 @@ impl ReplayEngine {
     /// Guarda un replay del búfer actual tomando los chunks en RAM física y escribiéndolos instantáneamente a MP4 sin recodificar en Windows.
     #[cfg(target_os = "windows")]
     pub fn save_clip(&self) -> Result<PathBuf> {
+        if self.is_saving.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return Err(EngineError::Custom(SAVE_IN_PROGRESS_MSG.into()));
+        }
+        let _saving_guard = SavingResetGuard(&self.is_saving);
+        {
+            let mut last = self.last_save_instant.lock().unwrap();
+            if last.map_or(false, |t| t.elapsed() < SAVE_DEBOUNCE) {
+                return Err(EngineError::Custom(SAVE_DEBOUNCED_MSG.into()));
+            }
+            *last = Some(Instant::now());
+        }
+
         let (chunks, ram_stats) = {
             let q = self.win_ram_buffer.lock().unwrap();
             if q.is_empty() {
@@ -2170,7 +2260,6 @@ impl ReplayEngine {
 
         let config = self.config();
         if let Err(e) = config.ensure_output_dir() {
-            self.is_saving.store(false, Ordering::SeqCst);
             return Err(EngineError::Io(std::io::Error::new(
                 std::io::ErrorKind::Other,
                 e.to_string(),
@@ -2347,7 +2436,6 @@ impl ReplayEngine {
                 }
                 Err(e) => {
                     let _ = std::fs::remove_file(&output_path);
-                    self.is_saving.store(false, Ordering::SeqCst);
                     return Err(EngineError::Io(e));
                 }
             };
@@ -2362,7 +2450,6 @@ impl ReplayEngine {
             };
 
             if !transcode_succeeded {
-                self.is_saving.store(false, Ordering::SeqCst);
                 let err_detail = transcode_res
                     .ok()
                     .map(|o| String::from_utf8_lossy(&o.stderr).into_owned())
@@ -2378,7 +2465,6 @@ impl ReplayEngine {
             }
         }
 
-        self.is_saving.store(false, Ordering::SeqCst);
 
         #[cfg(not(target_os = "windows"))]
         let _ = notify_rust::Notification::new()
@@ -4022,6 +4108,24 @@ pub fn play_feedback_sound(_sound_name: &str) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_save_clip_rejects_concurrent_save() {
+        let engine = ReplayEngine::new(Config::default()).unwrap();
+        engine.is_saving.store(true, Ordering::SeqCst);
+        let err = engine.save_clip().unwrap_err();
+        assert!(err.is_duplicate_save());
+        // el guard no debe haberse creado: el flag del guardado "en curso" sigue intacto
+        assert!(engine.is_saving.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn test_is_self_loopback_source() {
+        assert!(ReplayEngine::is_self_loopback_source("sane_rec_mix", "mic"));
+        assert!(ReplayEngine::is_self_loopback_source("sane_rec_mix.monitor", "mic"));
+        assert!(ReplayEngine::is_self_loopback_source("speakers", "sane_rec_mix.monitor"));
+        assert!(!ReplayEngine::is_self_loopback_source("speakers", "mic"));
+    }
 
     #[test]
     fn test_drop_active_trailing_segment() {
