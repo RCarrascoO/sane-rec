@@ -62,7 +62,7 @@ Creado para máxima estabilidad tanto en CPU como con aceleración de GPU sin so
 - Compatible con **RivaTuner Statistics Server (RTSS)** y **MSI Afterburner** sin colisiones de hooking 3D.
 - Ejecución de procesos auxiliares 100% silenciosa en Windows (`CREATE_NO_WINDOW`), eliminando cualquier parpadeo de consola.
 
-### 🎨 Material Design 3 Expressive (Slint 1.8)
+### 🎨 Material Design 3 Expressive (Slint 1.18)
 - Estética limpia inspirada en Google Pixel / Android 14.
 - Modo compacto colapsable para dejar la aplicación en una esquina de la pantalla.
 - Medidores VU de audio en tiempo real para escritorio y micrófono con balance independiente.

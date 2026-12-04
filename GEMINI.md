@@ -7,14 +7,14 @@ Its primary architectural philosophy is **CPU-First & Thermal Stability**:
 1. **Zero SSD Wear:** Rolling replay buffer resides in physical RAM (`/dev/shm` on Linux, circular `VecDeque` on Windows). Clips are written to storage only on user request.
 2. **Thermal & Driver Stability:** Prioritizes robust CPU encoding (`libx264` zerolatency in `Sane Safe` profile) to eliminate GPU driver hangs on legacy Linux GPUs (AMD Polaris) and 0% dGPU thermal load on Windows gaming laptops (e.g., HP Pavilion, ASUS TUF), while offering full hardware encoding (`NVENC`, `AMF`, `QuickSync`, `VA-API`).
 3. **Smart Discord Compression (<10 MB):** Background dual-clip generation with dynamic bitrate & adaptive downscaling (`1080p` → `720p` → `480p`) plus automatic clipboard copying (`wl-copy` / `Set-Clipboard`).
-4. **Material Design 3 Expressive UI:** Built natively with Slint 1.8, adhering strictly to M3 guidelines.
+4. **Material Design 3 Expressive UI:** Built natively with Slint 1.18, adhering strictly to M3 guidelines.
 
 ---
 
 ## Tech Stack & Dependencies
 
 - **Language:** Rust (2021 Edition, Rust 1.75+)
-- **UI Framework:** Slint 1.8 (`slint`, `slint-build`)
+- **UI Framework:** Slint 1.18 (`slint`, `slint-build`)
 - **Async Runtime:** Tokio 1.40 (`tokio` with `full` features)
 - **Serialization:** Serde 1.0, `serde_json`, `toml` 0.8
 - **CLI & Commands:** Clap 4.5 (derive)
@@ -87,7 +87,7 @@ Its primary architectural philosophy is **CPU-First & Thermal Stability**:
   - Dark baseline palette: Background `#141218`, Surface `#1D1B20`, Surface Container `#211F26`, Primary violet `#7C4DFF` / `#D0BCFF`.
   - Type tokens, spacing metrics, border radius, animations.
 - [`ui/components.slint`](file:///mnt/Files/Proyectos/sane-rec/ui/components.slint):
-  - Custom M3 components: `M3Button`, `M3Card`, `M3Toggle`, `M3Slider`, `M3Badge`, `M3TextField`, `M3Icon`.
+  - Custom M3 components: `M3Icon`, `M3Slider`, `M3InputField`, more primitives in `ui/v4_ui.slint`.
   - `M3Icon`: Pure vector SVG path rendering. Never use raw unicode emoji glyphs in the UI.
 - [`ui/app_window.slint`](file:///mnt/Files/Proyectos/sane-rec/ui/app_window.slint):
   - Root window `AppWindow` containing `NavigationRail`, Dashboard, Replays Gallery, Settings, Guide & Changelog, and collapsible Floating Compact Mode.

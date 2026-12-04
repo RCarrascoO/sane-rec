@@ -12,3 +12,5 @@
 *.swo
 *~
 .DS_Store
+*.orig
+*.rej
