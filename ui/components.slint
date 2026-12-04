@@ -2304,8 +2304,7 @@ export component M3Slider inherits Rectangle {
         let total-w = root.width / 1px;
         let pos-x = mx / 1px;
         let fraction = Math.clamp(pos-x / Math.max(1.0, total-w), 0.0, 1.0);
-        root.value = root.minimum + fraction * (root.maximum - root.minimum);
-        root.changed(root.value);
+        root.changed(root.minimum + fraction * (root.maximum - root.minimum));
     }
 }
 

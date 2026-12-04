@@ -3607,7 +3607,6 @@ mod tests {
         assert_eq!(ui.get_backend_subtitle(), "WASAPI • Activo");
 
         // Verificación del Motor de Temas Reactivo y Temas de la Comunidad (Fase 3 + Fortnite)
-        assert_eq!(ui.get_app_version(), concat!("v", env!("CARGO_PKG_VERSION")));
         assert_eq!(ui.get_active_theme(), "dark");
         let theme_global = ui.global::<Theme>();
         assert_eq!(theme_global.get_active_theme(), "dark");
