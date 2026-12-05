@@ -402,6 +402,73 @@ export global Theme {
     out property <length> r-conn-in: root.is-minecraft ? 0px : root.is-fortnite ? 6px : 8px;
     out property <length> r-conn-out: root.is-minecraft ? 0px : root.is-fortnite ? 10px : 16px;
 
+    // Tokens semánticos de componentes (desacoplan widgets de nombres de tema)
+    out property <length> r-chip: root.is-minecraft ? 0px : 6px;
+    out property <length> r-row-in: root.is-minecraft ? 0px : 8px;
+    out property <length> r-control: root.is-minecraft ? 0px : 10px;
+    out property <length> r-control-lg: root.is-minecraft ? 0px : 11px;
+    out property <length> r-pill-sm: root.is-minecraft ? 0px : 14px;
+    out property <length> r-pill-sm-inner: root.is-minecraft ? 0px : 13px;
+    out property <length> r-media: root.is-minecraft ? 0px : 16px;
+    out property <length> r-slider-track: root.is-minecraft ? 0px : (root.is-fortnite ? 2px : root.radius-full);
+    out property <length> r-slider-thumb: root.is-minecraft ? 0px : (root.is-fortnite ? 4px : 10px);
+    out property <length> r-input: root.is-minecraft ? 0px : (root.is-fortnite ? 4px : root.radius-sm);
+
+    out property <color> switch-checked-bg: root.is-rutaahorro ? #D4A373 : root.primary;
+    out property <color> slider-track-bg: root.is-fortnite ? #152654 : root.surface-container-highest;
+    out property <color> slider-fill-bg: root.is-fortnite ? #00D2FF : root.primary;
+    out property <color> slider-fill-disabled-bg: root.is-fortnite ? #00D2FF66 : root.outline.with-alpha(0.38);
+    out property <color> slider-thumb-bg: root.is-fortnite ? #F7E600 : root.primary;
+    out property <color> slider-thumb-disabled-bg: root.is-fortnite ? #F7E60066 : root.outline;
+    out property <color> slider-thumb-border: root.is-minecraft ? #000000 : (root.is-fortnite ? #FFFFFF : Colors.transparent);
+    out property <length> slider-thumb-border-w: root.is-minecraft ? 1px : (root.is-fortnite ? 2px : 0px);
+
+    out property <color> input-bg: root.is-minecraft ? #00000044 : (root.is-fortnite ? #0E1A3A : root.surface-container-high);
+    out property <color> input-border: root.is-minecraft ? #000000 : (root.is-fortnite ? #234B8C : Colors.transparent);
+    out property <color> input-border-focus: root.is-minecraft ? #FFFFFF : (root.is-fortnite ? #F7E600 : root.primary);
+    out property <length> input-border-w: root.is-minecraft || root.is-fortnite ? 2px : 0px;
+    out property <length> input-border-focus-w: root.is-minecraft || root.is-fortnite ? 2px : 1.5px;
+    out property <color> input-icon: root.is-fortnite ? #A6C8FF : root.on-surface-variant;
+    out property <color> input-icon-focus: root.is-fortnite ? #00D2FF : root.on-surface-variant;
+    out property <color> input-text: root.is-minecraft || root.is-fortnite ? #FFFFFF : root.on-surface;
+
+    out property <color> conn-bg:
+        root.is-minecraft ? #C6C7CA :
+        root.is-rutaahorro-dark ? #1E241CEB :
+        root.is-rutaahorro ? #FFFFFFEB :
+        #80808024;
+    out property <color> conn-hover-bg:
+        root.is-minecraft ? #C6C7CA :
+        root.is-rutaahorro-dark ? #333D2E :
+        root.is-rutaahorro ? #EBE5DB :
+        root.v4-surf-high;
+    out property <color> conn-border: root.is-rutaahorro-dark ? #2F382B : root.is-rutaahorro ? #E2DBD2 : root.v4-border-btn;
+    out property <length> conn-border-w: root.is-rutaahorro ? 1px : root.v4-border-btn-w;
+    out property <color> conn-fg: root.is-minecraft ? #1E1E1F : root.on-surface-variant;
+    out property <color> on-surf-high: root.is-minecraft ? #1E1E1F : root.on-surface;
+    out property <color> meter-fill: root.is-minecraft ? #6BC349 : root.mint;
+
+    out property <color> brand-badge-bg: root.is-minecraft ? #313233 : Colors.transparent;
+    out property <length> brand-badge-border-w: root.is-minecraft ? 2px : 0px;
+    out property <color> header-pill-bg:
+        root.is-minecraft ? #313233 :
+        root.is-rutaahorro-dark ? #22301E :
+        root.is-rutaahorro ? #E7EFE3 :
+        #D5C1FF21;
+    out property <color> header-pill-border: root.is-rutaahorro-dark ? #3B4A32 : root.is-rutaahorro ? #C8D6C0 : #000000;
+    out property <length> header-pill-border-w: root.is-minecraft ? 2px : root.is-rutaahorro ? 1px : 0px;
+    out property <color> header-pill-fg:
+        root.is-minecraft ? #FFFFFF :
+        root.is-rutaahorro-dark ? #DCE9D4 :
+        root.is-rutaahorro ? #4A5A3F :
+        root.primary;
+
+    out property <color> hero-border: root.is-rutaahorro ? #4A5A3F : root.v4-border-card;
+    out property <color> hero-eyebrow-fg: root.is-rutaahorro ? #F4E8DB : root.primary;
+    out property <color> hero-title-fg: root.is-rutaahorro ? #FFFFFF : root.on-surface;
+    out property <color> hero-sub-fg: root.is-rutaahorro ? #E7EFE3 : root.on-surface-variant;
+    out property <string> hero-cta-variant: root.is-rutaahorro ? "tonal" : "primary";
+
     out property <color> text-muted:
         root.active-theme == "light" ? #79747E :
         root.active-theme == "rutaahorro" ? #7A8272 :
