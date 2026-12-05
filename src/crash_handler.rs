@@ -44,17 +44,32 @@ pub fn write_crash_report(reason: &str, details: &str) {
     let file_timestamp = now.format("%Y%m%d_%H%M%S").to_string();
 
     // Recopilar información del entorno del sistema
-    let os_info = std::fs::read_to_string("/etc/os-release")
-        .unwrap_or_else(|_| "Desconocido".to_string());
-    let pretty_name = os_info
-        .lines()
-        .find(|l| l.starts_with("PRETTY_NAME="))
-        .map(|l| l.trim_start_matches("PRETTY_NAME=").trim_matches('"'))
-        .unwrap_or("Linux");
-
-    let session_type = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "desconocido".into());
-    let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "desconocido".into());
-    let wayland_display = std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "no detectado".into());
+    #[cfg(target_os = "windows")]
+    let (pretty_name, env_block) = (
+        "Windows (Win32 / DWM)".to_string(),
+        "Entorno Gráfico: Win32 / Desktop Window Manager\nBackend Captura: DXGI / GDI".to_string(),
+    );
+    #[cfg(not(target_os = "windows"))]
+    let (pretty_name, env_block) = {
+        let os_info = std::fs::read_to_string("/etc/os-release")
+            .unwrap_or_else(|_| "Desconocido".to_string());
+        let name = os_info
+            .lines()
+            .find(|l| l.starts_with("PRETTY_NAME="))
+            .map(|l| l.trim_start_matches("PRETTY_NAME=").trim_matches('"'))
+            .unwrap_or("Linux")
+            .to_string();
+        let session_type = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "desconocido".into());
+        let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "desconocido".into());
+        let wayland_display = std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "no detectado".into());
+        (
+            name,
+            format!(
+                "Entorno Gráfico: {} ({})\nDisplay Wayland: {}",
+                current_desktop, session_type, wayland_display
+            ),
+        )
+    };
 
     // Leer últimas líneas del log del motor si existe
     let engine_log_path = get_engine_log_path();
@@ -80,8 +95,7 @@ pub fn write_crash_report(reason: &str, details: &str) {
 Fecha y Hora:    {}
 Versión de App:  sane-rec v{}
 Sistema Operativo: {}
-Entorno Gráfico: {} ({})
-Display Wayland: {}
+{}
 
 --------------------------------------------------------------------------------
 🚨 RAZÓN DEL FALLO:
@@ -94,7 +108,7 @@ Display Wayland: {}
 {}
 
 --------------------------------------------------------------------------------
-📺 ÚLTIMOS REGISTROS DEL MOTOR (wf-recorder / GStreamer):
+📺 ÚLTIMOS REGISTROS DEL MOTOR (FFmpeg / wf-recorder):
 --------------------------------------------------------------------------------
 {}
 ================================================================================
@@ -102,9 +116,7 @@ Display Wayland: {}
         timestamp_str,
         env!("CARGO_PKG_VERSION"),
         pretty_name,
-        current_desktop,
-        session_type,
-        wayland_display,
+        env_block,
         reason.trim(),
         details.trim(),
         engine_tail.trim()
