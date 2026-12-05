@@ -103,7 +103,7 @@ Esta etapa de evolución consolidó el salto de rendimiento, usabilidad y robust
 
 ---
 
-## 4. Higiene, Diagnóstico Transparente e Información UI — 🚧 EN CURSO (v0.8.9)
+## 4. Higiene, Diagnóstico Transparente e Información UI — ✅ COMPLETADO (v0.8.9)
 
 La versión **v0.8.9** se enfoca en pulir la estabilidad general, la experiencia de usuario y la visibilidad de diagnóstico forense:
 
@@ -118,17 +118,34 @@ La versión **v0.8.9** se enfoca en pulir la estabilidad general, la experiencia
 
 ---
 
-## 5. Rework Completo de UI Slint & System Tray Multiplataforma — ⏳ PRÓXIMA FASE (v0.9.x)
+## 5. Rework de UI Slint, Bandeja del Sistema y Consolidación Frontend — 🚧 EN CURSO (v0.9.x)
 
-Esta fase representará un salto estructural en la interfaz de usuario y la integración con el sistema operativo:
+La serie **v0.9.x** moderniza completamente la interfaz y la experiencia diaria, manteniendo la disciplina de estabilidad absoluta del backend adquirida desde `v0.7.x`:
 
-- **Rediseño Total de la Interfaz Slint:**
-  - Renovación completa de componentes siguiendo Material Design 3 Expressive, optimizando la fluidez, la legibilidad y la customización visual.
-- **System Tray Multiplataforma Nativo:**
-  - **Linux:** Integración completa con el estándar `StatusNotifierItem` (SNI sobre D-Bus `org.kde.StatusNotifierItem`), compatible con Niri, Waybar, Hyprland, KDE y GNOME.
-  - **Windows:** Integración nativa Win32 mediante `Shell_NotifyIconW` con icono en la bandeja de system tray.
-- **Cierre a Segundo Plano (Close-to-Tray):**
-  - Al cerrar la ventana principal, la aplicación se minimiza de forma transparente a la bandeja del sistema, manteniendo el búfer circular en RAM y la escucha de hotkeys activos sin consumir recursos de renderizado gráfico innecesarios.
+### ✅ Completadas (v0.9.0 – v0.9.2)
+- **`v0.9.0` — Front Update:** Rediseño modular en Slint 1.18 (3 vistas claras: *Inicio*, *Clips*, *Ajustes* + *Ayuda*), galería paginada, reproductor embebido 720p60, medidores VU en vivo, temas *RutaAhorro* (Día/Noche) y pop-out de novedades por versión.
+- **`v0.9.1` — Hotfix:** Guard atómico `save_clip` (anti-corrupción en Niri/Wayland), framerate constante 60 FPS en búfer RAM, saneamiento AAC, compresión Discord atómica con `COMPRESS_LOCK` y fix del slider del reproductor.
+- **`v0.9.2` — Bandeja del sistema, blindajes RAM y Discord 20 MB:** `SystemTrayIcon` nativo (`ksni` D-Bus sin GTK en Linux + `Shell_NotifyIconW` en Windows, `minimize_to_tray: false` por defecto), instancia única por IPC (`show`), cierre limpio del motor local, pausa automática del monitor VU en bandeja, liberación de `player-frame`, `shrink_to_fit()` en `win_ram_buffer`, límite Discord actualizado a **20 MB** (`[10, 20, 50] MB`) y poda de ~2.280 líneas muertas de `ui/components.slint`.
+
+### ⏳ Planificadas (v0.9.3 – v0.9.9)
+- **`v0.9.3` — Fundaciones Semánticas y DX:**
+  - `[profile.dev] debug = "line-tables-only"` en `Cargo.toml` para acelerar compilación/enlace local con Skia.
+  - Throttle en el slider de volumen (`src/main.rs`) para evitar tormentas de hilos/`pactl`.
+  - Test determinista de valores de los 7 temas en Rust (`ui.global::<Theme>()`), ~27 tokens semánticos en `ui/theme.slint`, migración de los ~67 sitios de `Theme.is-*` y eliminación de 38 tokens muertos.
+- **`v0.9.4` — Blindaje Backend (Split Nivel 1) y Sonidos en Windows:**
+  - Separación mecánica de funciones libres sin estado de `src/engine.rs` (`engine/{mod,windows_capture,linux_args}.rs`, cero cambios de lógica), validada de forma aislada en CI Linux + Windows.
+  - **Paridad de sonidos de feedback en Windows:** implementar `play_feedback_sound` en Windows (al encender/apagar replay, iniciar/detener grabación y guardar clip) sin dependencias pesadas ni hooks, igualando la experiencia de Linux.
+- **`v0.9.5` — Muerte al AI Slop (Identidad Visual Propia):**
+  - Rediseño del tema principal de `sane-rec` sobre los tokens semánticos ya estables (paleta con carácter, bordes hairline de 1px, armonía en tarjetas de captura/audio y mejor aprovechamiento del espacio en *Inicio*), iterado con mockups interactivos.
+- **`v0.9.6` — Motor de Temas 2.0 y Nuevos Temas:**
+  - Corregir `custom-radius-scale`, ampliar el esquema `.toml` de temas comunitarios (bordes, radios, superficies y acentos sin tocar `.slint`), pulir legibilidad de *RutaAhorro Noche* y añadir nuevos temas de fábrica.
+- **`v0.9.7` — Creador / Editor de Temas in-app:**
+  - Modal ligero en Ajustes para crear, previsualizar en vivo, importar y exportar temas `.toml` comunitarios sin editar archivos manualmente.
+- **`v0.9.8` — Miniaturas en Clips, Micro-UX y Eficiencia del Reproductor:**
+  - **Previsualización (thumbnails) en la galería de Clips:** extracción lazy en segundo plano con caché en disco (`~/.cache/sane-rec/thumbs/`) cargando únicamente la página visible (bajo consumo de RAM incluso con 400+ clips).
+  - Tooltips nativos (`TooltipArea` de Slint 1.18), navegación por teclado básica en modales, optimización de `src/player.rs` (eliminar copia redundante por frame y respetar 30 FPS en clips de 30 FPS) y contador de generación en `show_toast`.
+- **`v0.9.9` — Release Candidate Pre-1.0:**
+  - Bump de Slint a `1.19.x`, congelación de features, auditoría de estabilidad prolongada en Linux + Windows y certificación final previa a `v1.0.0`.
 
 ---
 
