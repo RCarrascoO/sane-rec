@@ -41,3 +41,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_HiDpi",
 ] }
 
+[profile.dev]
+debug = "line-tables-only"
+
+

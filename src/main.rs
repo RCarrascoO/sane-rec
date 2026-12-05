@@ -1867,21 +1867,17 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Callbacks de persistencia y ajuste dinámico de volumen (desacoplados del hilo de render UI)
+    // Callbacks de persistencia y ajuste dinámico de volumen (desacoplados y con throttle anti-tormenta)
     {
         let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
-        ui.on_set_volume_system(move |vol| {
-            if let Some(ui) = ui_weak.upgrade() {
-                ui.set_volume_system(vol);
-            }
-            let engine = engine_clone.clone();
-            let d_flag = daemon_flag.clone();
-            std::thread::spawn(move || {
-                if d_flag.load(std::sync::atomic::Ordering::SeqCst) {
+        let throttler = VolumeThrottler::new(
+            std::time::Duration::from_millis(90),
+            move |vol| {
+                if daemon_flag.load(std::sync::atomic::Ordering::SeqCst) {
                     let _ = ipc::send_command_sync(&format!("set_volume_system:{}", vol));
-                } else if let Some(ref eng) = engine {
+                } else if let Some(ref eng) = engine_clone {
                     eng.set_volume_system(vol);
                     let mut cfg = eng.config();
                     cfg.audio.volume_system = vol;
@@ -1891,7 +1887,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = cfg.save();
                     ReplayEngine::apply_sink_input_volume("sane_rec_system", vol);
                 }
-            });
+            },
+        );
+        ui.on_set_volume_system(move |vol| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_volume_system(vol);
+            }
+            throttler.push(vol);
         });
     }
 
@@ -1899,16 +1901,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
-        ui.on_set_volume_mic(move |vol| {
-            if let Some(ui) = ui_weak.upgrade() {
-                ui.set_volume_mic(vol);
-            }
-            let engine = engine_clone.clone();
-            let d_flag = daemon_flag.clone();
-            std::thread::spawn(move || {
-                if d_flag.load(std::sync::atomic::Ordering::SeqCst) {
+        let throttler = VolumeThrottler::new(
+            std::time::Duration::from_millis(90),
+            move |vol| {
+                if daemon_flag.load(std::sync::atomic::Ordering::SeqCst) {
                     let _ = ipc::send_command_sync(&format!("set_volume_mic:{}", vol));
-                } else if let Some(ref eng) = engine {
+                } else if let Some(ref eng) = engine_clone {
                     eng.set_volume_mic(vol);
                     let mut cfg = eng.config();
                     cfg.audio.volume_mic = vol;
@@ -1918,7 +1916,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = cfg.save();
                     ReplayEngine::apply_sink_input_volume("sane_rec_mic", vol);
                 }
-            });
+            },
+        );
+        ui.on_set_volume_mic(move |vol| {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_volume_mic(vol);
+            }
+            throttler.push(vol);
         });
     }
 
@@ -3619,9 +3623,95 @@ fn apply_theme_to_ui(ui: &AppWindow, cfg: &Config) {
     }
 }
 
+/// Coalesce rapid slider updates into a single background worker per interval,
+/// always flushing the latest resting value without spawning thread storms.
+struct VolumeThrottler {
+    latest_bits: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    dirty: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    running: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    interval: std::time::Duration,
+    apply: std::sync::Arc<dyn Fn(f32) + Send + Sync + 'static>,
+}
+
+impl VolumeThrottler {
+    fn new<F>(interval: std::time::Duration, apply: F) -> Self
+    where
+        F: Fn(f32) + Send + Sync + 'static,
+    {
+        Self {
+            latest_bits: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            dirty: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            running: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            interval,
+            apply: std::sync::Arc::new(apply),
+        }
+    }
+
+    fn push(&self, value: f32) {
+        use std::sync::atomic::Ordering;
+        self.latest_bits.store(value.to_bits(), Ordering::Release);
+        self.dirty.store(true, Ordering::Release);
+        if self
+            .running
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            let latest_bits = self.latest_bits.clone();
+            let dirty = self.dirty.clone();
+            let running = self.running.clone();
+            let interval = self.interval;
+            let apply = self.apply.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(interval);
+                if dirty.swap(false, Ordering::AcqRel) {
+                    let val = f32::from_bits(latest_bits.load(Ordering::Acquire));
+                    apply(val);
+                    continue;
+                }
+                running.store(false, Ordering::Release);
+                if dirty.load(Ordering::Acquire)
+                    && running
+                        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                        .is_ok()
+                {
+                    continue;
+                }
+                break;
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_volume_throttler_coalesces_rapid_updates() {
+        use std::sync::{
+            atomic::{AtomicU32, AtomicUsize, Ordering},
+            Arc,
+        };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let last_bits = Arc::new(AtomicU32::new(0));
+        let calls_c = calls.clone();
+        let last_c = last_bits.clone();
+
+        let throttler = VolumeThrottler::new(std::time::Duration::from_millis(30), move |v| {
+            calls_c.fetch_add(1, Ordering::SeqCst);
+            last_c.store(v.to_bits(), Ordering::SeqCst);
+        });
+
+        for i in 0..50 {
+            throttler.push(i as f32 / 49.0);
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let count = calls.load(Ordering::SeqCst);
+        let final_val = f32::from_bits(last_bits.load(Ordering::SeqCst));
+        assert!(count >= 1 && count <= 2, "Expected 1-2 coalesced calls, got {}", count);
+        assert!((final_val - 1.0).abs() < 1e-5, "Expected final value 1.0, got {}", final_val);
+    }
 
     #[test]
     fn test_ui_instantiation_and_properties() {
