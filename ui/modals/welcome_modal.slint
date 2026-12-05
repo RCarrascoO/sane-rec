@@ -15,7 +15,7 @@ component WelcomeHighlight inherits V4A16Row {
         Rectangle {
             width: 30px;
             height: 30px;
-            border-radius: Theme.is-minecraft ? 0px : 10px;
+            border-radius: Theme.r-control;
             background: Theme.primary-container;
             M3Icon {
                 x: 7px;
@@ -71,7 +71,7 @@ export component WelcomeModal inherits Rectangle {
                 Rectangle {
                     width: 48px;
                     height: 48px;
-                    border-radius: Theme.is-minecraft ? 0px : 14px;
+                    border-radius: Theme.r-pill-sm;
                     background: Theme.primary-container;
                     clip: true;
                     Image {

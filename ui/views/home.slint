@@ -20,7 +20,7 @@ component HeroReplayCard inherits Rectangle {
     background: Theme.hero-bg;
     border-radius: Theme.r-card;
     border-width: Theme.v4-border-card-w;
-    border-color: Theme.is-rutaahorro ? #4A5A3F : Theme.v4-border-card;
+    border-color: Theme.hero-border;
     animate background { duration: 220ms; easing: ease-out; }
 
     // Ilustración pop/grocery del banner "Mis listas de compra" de RutaAhorro
@@ -42,9 +42,9 @@ component HeroReplayCard inherits Rectangle {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 spacing: 2px;
-                Text { text: "Clips instantáneos"; font-size: 11px; font-weight: 700; color: Theme.is-rutaahorro ? #F4E8DB : Theme.primary; overflow: elide; }
-                Text { text: root.duration == 120 ? "2 min" : (root.duration + " s"); font-family: Theme.display-font; font-size: 31px; font-weight: 800; color: Theme.is-rutaahorro ? #FFFFFF : Theme.on-surface; overflow: elide; }
-                Text { text: "En memoria · 0% desgaste SSD"; font-size: 11px; color: Theme.is-rutaahorro ? #E7EFE3 : Theme.on-surface-variant; overflow: elide; }
+                Text { text: "Clips instantáneos"; font-size: 11px; font-weight: 700; color: Theme.hero-eyebrow-fg; overflow: elide; }
+                Text { text: root.duration == 120 ? "2 min" : (root.duration + " s"); font-family: Theme.display-font; font-size: 31px; font-weight: 800; color: Theme.hero-title-fg; overflow: elide; }
+                Text { text: "En memoria · 0% desgaste SSD"; font-size: 11px; color: Theme.hero-sub-fg; overflow: elide; }
             }
             VerticalLayout {
                 alignment: start;
@@ -59,7 +59,7 @@ component HeroReplayCard inherits Rectangle {
             V4ConnBtn { text: "2 min"; is-last: true; active: root.duration == 120; clicked => { root.pick(120); } }
         }
         V4CtaPill {
-            variant: Theme.is-rutaahorro ? "tonal" : "primary";
+            variant: Theme.hero-cta-variant;
             enabled: root.running;
             text: "Guardar últimos " + (root.duration == 120 ? "2 min" : root.duration + " s");
             kbd: root.shortcut;
@@ -143,7 +143,7 @@ component QsTileCapture inherits Rectangle {
             Rectangle {
                 width: 32px;
                 height: 32px;
-                border-radius: Theme.is-minecraft ? 0px : 11px;
+                border-radius: Theme.r-control-lg;
                 background: #00000029;
                 M3Icon { name: "monitor"; icon-size: 18px; icon-color: Theme.on-secondary-container; x: 7px; y: 7px; }
             }
@@ -195,7 +195,7 @@ component QsTileAudio inherits Rectangle {
             Rectangle {
                 width: 32px;
                 height: 32px;
-                border-radius: Theme.is-minecraft ? 0px : 11px;
+                border-radius: Theme.r-control-lg;
                 background: #00000029;
                 M3Icon { name: root.icon; icon-size: 18px; icon-color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; x: 7px; y: 7px; }
             }
@@ -306,7 +306,7 @@ export component HomeView inherits Rectangle {
                         Rectangle {
                             width: 40px;
                             height: 40px;
-                            border-radius: Theme.is-minecraft ? 0px : 14px;
+                            border-radius: Theme.r-pill-sm;
                             background: Theme.primary;
                             M3Icon { name: "play"; icon-size: 20px; icon-color: Theme.on-primary; x: 10px; y: 10px; }
                             TouchArea { width: 100%; height: 100%; mouse-cursor: pointer; clicked => { root.play-clip(root.recent-clips[0].filepath); } }

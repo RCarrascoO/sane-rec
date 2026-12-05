@@ -12,7 +12,7 @@ export component V4Switch inherits Rectangle {
     width: 46px;
     height: 26px;
     border-radius: Theme.r-btn;
-    background: root.checked ? (Theme.is-rutaahorro ? #D4A373 : Theme.primary) : Theme.surface-container-highest;
+    background: root.checked ? Theme.switch-checked-bg : Theme.surface-container-highest;
     border-width: Theme.v4-border-btn-w;
     border-color: Theme.v4-border-btn;
     opacity: root.enabled ? 1.0 : 0.5;
@@ -47,13 +47,9 @@ export component V4ConnBtn inherits Rectangle {
 
     height: root.btn-height;
     horizontal-stretch: 1;
-    background: root.active ? Theme.primary :
-                Theme.is-minecraft ? #C6C7CA :
-                Theme.is-rutaahorro-dark ? (touch.has-hover ? #333D2E : #1E241CEB) :
-                Theme.is-rutaahorro ? (touch.has-hover ? #EBE5DB : #FFFFFFEB) :
-                touch.has-hover ? Theme.v4-surf-high : #80808024;
-    border-width: Theme.is-rutaahorro ? 1px : Theme.v4-border-btn-w;
-    border-color: Theme.is-rutaahorro-dark ? #2F382B : Theme.is-rutaahorro ? #E2DBD2 : Theme.v4-border-btn;
+    background: root.active ? Theme.primary : (touch.has-hover ? Theme.conn-hover-bg : Theme.conn-bg);
+    border-width: Theme.conn-border-w;
+    border-color: Theme.conn-border;
     border-top-left-radius: root.active || root.is-first ? Theme.r-conn-out : Theme.r-conn-in;
     border-bottom-left-radius: root.active || root.is-first ? Theme.r-conn-out : Theme.r-conn-in;
     border-top-right-radius: root.active || root.is-last ? Theme.r-conn-out : Theme.r-conn-in;
@@ -69,8 +65,7 @@ export component V4ConnBtn inherits Rectangle {
         text: root.text;
         font-size: root.text-size;
         font-weight: root.active ? 700 : 600;
-        color: root.active ? Theme.on-primary :
-               Theme.is-minecraft ? #1E1E1F : Theme.on-surface-variant;
+        color: root.active ? Theme.on-primary : Theme.conn-fg;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
@@ -115,7 +110,7 @@ export component V4CtaPill inherits Rectangle {
             font-weight: 700;
             color: root.variant == "primary" ? Theme.on-primary :
                    root.variant == "rec" ? Theme.on-tertiary :
-                   Theme.is-minecraft ? #1E1E1F : Theme.on-surface;
+                   Theme.on-surf-high;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -134,7 +129,7 @@ export component V4CtaPill inherits Rectangle {
                     font-weight: 800;
                     color: root.variant == "primary" ? Theme.on-primary :
                            root.variant == "rec" ? Theme.on-tertiary :
-                           Theme.is-minecraft ? #1E1E1F : Theme.on-surface;
+                           Theme.on-surf-high;
                     vertical-alignment: center;
                 }
             }
@@ -181,7 +176,7 @@ export component V4PillBtn inherits Rectangle {
             icon-size: 13px;
             icon-color: root.variant == "primary" ? Theme.on-primary :
                         root.variant == "danger" ? Theme.on-tertiary :
-                        root.variant == "ghost" ? (Theme.is-minecraft ? #1E1E1F : Theme.on-surface) :
+                        root.variant == "ghost" ? Theme.on-surf-high :
                         Theme.on-secondary-container;
         }
 
@@ -191,7 +186,7 @@ export component V4PillBtn inherits Rectangle {
             font-weight: 700;
             color: root.variant == "primary" ? Theme.on-primary :
                    root.variant == "danger" ? Theme.on-tertiary :
-                   root.variant == "ghost" ? (Theme.is-minecraft ? #1E1E1F : Theme.on-surface) :
+                   root.variant == "ghost" ? Theme.on-surf-high :
                    Theme.on-secondary-container;
             vertical-alignment: center;
         }
@@ -213,10 +208,10 @@ export component V4A16Row inherits Rectangle {
     background: root.row-bg;
     border-width: Theme.v4-border-card-w;
     border-color: Theme.v4-border-card;
-    border-top-left-radius: Theme.is-minecraft ? 0px : (root.is-first ? Theme.r-tile : 8px);
-    border-top-right-radius: Theme.is-minecraft ? 0px : (root.is-first ? Theme.r-tile : 8px);
-    border-bottom-left-radius: Theme.is-minecraft ? 0px : (root.is-last ? Theme.r-tile : 8px);
-    border-bottom-right-radius: Theme.is-minecraft ? 0px : (root.is-last ? Theme.r-tile : 8px);
+    border-top-left-radius: root.is-first ? Theme.r-tile : Theme.r-row-in;
+    border-top-right-radius: root.is-first ? Theme.r-tile : Theme.r-row-in;
+    border-bottom-left-radius: root.is-last ? Theme.r-tile : Theme.r-row-in;
+    border-bottom-right-radius: root.is-last ? Theme.r-tile : Theme.r-row-in;
 
     VerticalLayout {
         padding-top: 11px;
@@ -242,7 +237,7 @@ export component V4Meter inherits Rectangle {
         height: parent.height;
         width: Math.floor(parent.width * clamp(root.level, 0.0, 1.0) / 1px) * 1px;
         border-radius: Theme.r-btn;
-        background: Theme.is-minecraft ? #6BC349 : Theme.mint;
+        background: Theme.meter-fill;
         animate width { duration: 75ms; easing: ease-out; }
     }
 }

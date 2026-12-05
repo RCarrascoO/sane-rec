@@ -108,7 +108,7 @@ export component CaptureModal inherits Rectangle {
                                             y: Math.floor((parent.height - self.height) / 2px) * 1px;
                                             width: stage2.vertical ? 40px : 96px;
                                             height: stage2.vertical ? 70px : 54px;
-                                            border-radius: Theme.is-minecraft ? 0px : 6px;
+                                            border-radius: Theme.r-chip;
                                             border-width: 2px;
                                             border-color: root.selected-screen == screen.name ? Theme.primary : Theme.on-surface-variant;
                                             background: root.selected-screen == screen.name ? #D5C1FF20 : #FFFFFF0F;
@@ -147,7 +147,7 @@ export component CaptureModal inherits Rectangle {
                                             y: Math.floor((parent.height - self.height) / 2px) * 1px;
                                             width: stage.vertical ? 38px : 96px;
                                             height: stage.vertical ? 64px : 54px;
-                                            border-radius: Theme.is-minecraft ? 0px : 6px;
+                                            border-radius: Theme.r-chip;
                                             border-width: 2px;
                                             border-color: Theme.primary;
                                             background: stage.vertical ? #FFFFFF0F : #D5C1FF20;

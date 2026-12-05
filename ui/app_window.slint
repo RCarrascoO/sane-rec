@@ -349,9 +349,9 @@ export component AppWindow inherits Window {
                 Rectangle {
                     width: 44px;
                     height: 44px;
-                    border-radius: Theme.is-minecraft ? 0px : 14px;
-                    background: Theme.is-minecraft ? #313233 : Colors.transparent;
-                    border-width: Theme.is-minecraft ? 2px : 0px;
+                    border-radius: Theme.r-pill-sm;
+                    background: Theme.brand-badge-bg;
+                    border-width: Theme.brand-badge-border-w;
                     border-color: #000000;
                     clip: true;
 
@@ -490,11 +490,9 @@ export component AppWindow inherits Window {
                             y: Math.floor((parent.height - self.height) / 2px) * 1px;
                             height: 22px;
                             border-radius: Theme.r-btn;
-                            background: Theme.is-minecraft ? #313233 :
-                                        Theme.is-rutaahorro-dark ? #22301E :
-                                        Theme.is-rutaahorro ? #E7EFE3 : #D5C1FF21;
-                            border-width: Theme.is-minecraft ? 2px : Theme.is-rutaahorro ? 1px : 0px;
-                            border-color: Theme.is-rutaahorro-dark ? #3B4A32 : Theme.is-rutaahorro ? #C8D6C0 : #000000;
+                            background: Theme.header-pill-bg;
+                            border-width: Theme.header-pill-border-w;
+                            border-color: Theme.header-pill-border;
                             HorizontalLayout {
                                 padding-left: 9px;
                                 padding-right: 9px;
@@ -502,9 +500,7 @@ export component AppWindow inherits Window {
                                     text: "sane-rec · " + (root.active-profile == "sane-safe" ? "CPU Estable" : root.active-profile);
                                     font-size: 11px;
                                     font-weight: 600;
-                                    color: Theme.is-minecraft ? #FFFFFF :
-                                           Theme.is-rutaahorro-dark ? #DCE9D4 :
-                                           Theme.is-rutaahorro ? #4A5A3F : Theme.primary;
+                                    color: Theme.header-pill-fg;
                                     vertical-alignment: center;
                                 }
                             }

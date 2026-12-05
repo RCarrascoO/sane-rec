@@ -49,8 +49,8 @@ component ClipCard inherits Rectangle {
         Rectangle {
             height: 98px;
             clip: true;
-            border-radius: Theme.is-minecraft ? 0px : 14px;
-            border-width: Theme.is-minecraft ? 2px : 0px;
+            border-radius: Theme.r-pill-sm;
+            border-width: Theme.brand-badge-border-w;
             border-color: #000000;
             background: root.item.is-discord ? @linear-gradient(135deg, #1E3E33 0%, #172026 100%)
                                              : @linear-gradient(135deg, #33274D 0%, #1F1A2B 100%);
@@ -60,7 +60,7 @@ component ClipCard inherits Rectangle {
                 height: 38px;
                 x: Math.floor((parent.width - self.width) / 2px) * 1px;
                 y: Math.floor((parent.height - self.height) / 2px) * 1px;
-                border-radius: Theme.is-minecraft ? 0px : 13px;
+                border-radius: Theme.r-pill-sm-inner;
                 background: thumb-touch.has-hover ? Theme.primary-container : Theme.primary;
                 animate background { duration: 140ms; easing: ease-out; }
                 M3Icon {

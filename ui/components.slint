@@ -373,8 +373,8 @@ export component M3Slider inherits Rectangle {
     track-bg := Rectangle {
         y: Math.floor((parent.height - self.height) / 2px) * 1px;
         height: 12px;
-        border-radius: Theme.is-minecraft ? 0px : (Theme.is-fortnite ? 2px : Theme.radius-full);
-        background: Theme.is-fortnite ? #152654 : Theme.surface-container-highest;
+        border-radius: Theme.r-slider-track;
+        background: Theme.slider-track-bg;
         border-width: 0px;
         clip: true;
 
@@ -383,8 +383,8 @@ export component M3Slider inherits Rectangle {
             y: 0px;
             height: parent.height;
             width: Math.clamp((root.value - root.minimum) / Math.max(0.0001, root.maximum - root.minimum), 0.0, 1.0) * parent.width;
-            border-radius: Theme.is-minecraft ? 0px : (Theme.is-fortnite ? 2px : Theme.radius-full);
-            background: Theme.is-fortnite ? (root.enabled ? #00D2FF : #00D2FF66) : (root.enabled ? Theme.primary : Theme.outline.with-alpha(0.38));
+            border-radius: Theme.r-slider-track;
+            background: root.enabled ? Theme.slider-fill-bg : Theme.slider-fill-disabled-bg;
 
             animate width { duration: 50ms; }
         }
@@ -396,10 +396,10 @@ export component M3Slider inherits Rectangle {
         y: Math.floor((root.height - self.height) / 2px) * 1px;
         width: 20px;
         height: 20px;
-        border-radius: Theme.is-minecraft ? 0px : (Theme.is-fortnite ? 4px : 10px);
-        border-width: Theme.is-minecraft ? 1px : (Theme.is-fortnite ? 2px : 0px);
-        border-color: Theme.is-minecraft ? #000000 : (Theme.is-fortnite ? #FFFFFF : Colors.transparent);
-        background: Theme.is-fortnite ? (root.enabled ? #F7E600 : #F7E60066) : (root.enabled ? Theme.primary : Theme.outline);
+        border-radius: Theme.r-slider-thumb;
+        border-width: Theme.slider-thumb-border-w;
+        border-color: Theme.slider-thumb-border;
+        background: root.enabled ? Theme.slider-thumb-bg : Theme.slider-thumb-disabled-bg;
         drop-shadow-color: Colors.black.with-alpha(0.35);
         drop-shadow-blur: Theme.performance-mode ? 0px : 4px;
         drop-shadow-offset-y: 1px;
@@ -443,14 +443,10 @@ export component M3InputField inherits Rectangle {
     callback edited(string);
 
     height: 42px;
-    border-radius: Theme.is-minecraft ? 0px : (Theme.is-fortnite ? 4px : Theme.radius-sm);
-    background: Theme.is-minecraft ? #00000044 : (Theme.is-fortnite ? #0E1A3A : Theme.surface-container-high);
-    border-width: Theme.is-minecraft ? 2px :
-                  Theme.is-fortnite ? 2px :
-                  (input.has-focus ? 1.5px : 0px);
-    border-color: Theme.is-minecraft ? (input.has-focus ? #FFFFFF : #000000) :
-                  Theme.is-fortnite ? (input.has-focus ? #F7E600 : #234B8C) :
-                  (input.has-focus ? Theme.primary : Colors.transparent);
+    border-radius: Theme.r-input;
+    background: Theme.input-bg;
+    border-width: input.has-focus ? Theme.input-border-focus-w : Theme.input-border-w;
+    border-color: input.has-focus ? Theme.input-border-focus : Theme.input-border;
 
     animate border-color { duration: 150ms; }
 
@@ -463,7 +459,7 @@ export component M3InputField inherits Rectangle {
         if root.icon-name != "": M3Icon {
             name: root.icon-name;
             icon-size: 16px;
-            icon-color: Theme.is-fortnite ? (input.has-focus ? #00D2FF : #A6C8FF) : Theme.on-surface-variant;
+            icon-color: input.has-focus ? Theme.input-icon-focus : Theme.input-icon;
             y: Math.floor((parent.height - self.height) / 2px) * 1px;
         }
 
@@ -472,13 +468,13 @@ export component M3InputField inherits Rectangle {
             font-size: 14px;
             vertical-alignment: center;
             opacity: 0.8;
-            color: Theme.is-minecraft || Theme.is-fortnite ? #FFFFFF : Theme.on-surface;
+            color: Theme.input-text;
         }
 
         input := TextInput {
             horizontal-stretch: 1;
             font-size: Theme.font-body-medium;
-            color: Theme.is-minecraft || Theme.is-fortnite ? #FFFFFF : Theme.on-surface;
+            color: Theme.input-text;
             vertical-alignment: center;
             single-line: true;
             enabled: root.enabled;
