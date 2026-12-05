@@ -1,5 +1,11 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.9.3 - 2026-12-05 — Fundaciones Semánticas y DX
+- **Compilación local más rápida (`Cargo.toml`):** Añadido `[profile.dev] debug = "line-tables-only"` para acelerar builds incrementales y enlazado con Skia sin perder backtraces legibles ni afectar `release`.
+- **Throttle anti-tormenta en sliders de volumen (`src/main.rs`):** Nuevo `VolumeThrottler` con coalescing cada `90 ms` en `on_set_volume_system` y `on_set_volume_mic`, eliminando tormentas de hilos/`pactl`/escrituras a disco al arrastrar y garantizando el guardado del valor final en reposo.
+- **Test determinista de los 7 temas (`src/theme_tests.rs`, `src/main.rs`):** Snapshot en Rust sobre `ui.global::<Theme>()` verificando colores, radios y bordes exactos de los 7 temas de fábrica + `performance-mode` sobre la misma instancia de Winit.
+- **Tokens semánticos y poda de código muerto (`ui/theme.slint`, `ui/v4_ui.slint`, `ui/components.slint`, `ui/views/`, `ui/modals/`, `ui/app_window.slint`):** Definidos tokens semánticos por rol funcional, migrados todos los estilos `Theme.is-*` en 9 archivos `.slint` sin cambios visuales y podados 36 tokens sin uso.
+
 ## v0.9.2 - 2026-12-05 — Bandeja del sistema y Discord 20 MB
 - **Bandeja del sistema nativa (Close-to-Tray, opcional) (`ui/tray.slint`, `assets/sane-rec-tray.png`, `src/main.rs`, `src/config.rs`, `ui/views/settings.slint`):** Implementación nativa con `SystemTrayIcon` de Slint 1.18 (`ksni` vía D-Bus en Linux/Wayland sin GTK, `Shell_NotifyIconW` en Windows sin hooks GPU/RTSS). Incluye menú contextual (*Repetición activa/inactiva*, *Grabar pantalla*, *Guardar último clip*, *Abrir sane-rec*, *Salir*) e interruptor *"Minimizar a la bandeja al cerrar"* en Ajustes (**desactivado por defecto**).
 - **Instancia única inteligente y cierre limpio (`src/main.rs`):** Volver a lanzar `sane-rec` mientras está oculto en la bandeja recupera la ventana existente vía IPC (`show`), y salir de la app detiene limpiamente la grabación y el replay local sin interferir con daemons externos.

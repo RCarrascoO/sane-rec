@@ -1,4 +1,4 @@
-# Hoja de Ruta (Roadmap) — sane-rec (Actualizado v0.9.2 / Plan v0.9.3 – v1.0.0)
+# Hoja de Ruta (Roadmap) — sane-rec (Actualizado v0.9.3 / Plan v0.9.4 – v1.0.0)
 
 Documento oficial de planificación técnica y evolución de la arquitectura para **sane-rec**.
 
@@ -123,16 +123,13 @@ La versión **v0.8.9** se enfoca en pulir la estabilidad general, la experiencia
 
 La serie **v0.9.x** moderniza completamente la interfaz y la experiencia diaria, manteniendo la disciplina de estabilidad absoluta del backend adquirida desde `v0.7.x`:
 
-### ✅ Completadas (v0.9.0 – v0.9.2)
+### ✅ Completadas (v0.9.0 – v0.9.3)
 - **`v0.9.0` — Front Update:** Rediseño modular en Slint 1.18 (3 vistas claras: *Inicio*, *Clips*, *Ajustes* + *Ayuda*), galería paginada, reproductor embebido 720p60, medidores VU en vivo, temas *RutaAhorro* (Día/Noche) y pop-out de novedades por versión.
 - **`v0.9.1` — Hotfix:** Guard atómico `save_clip` (anti-corrupción en Niri/Wayland), framerate constante 60 FPS en búfer RAM, saneamiento AAC, compresión Discord atómica con `COMPRESS_LOCK` y fix del slider del reproductor.
 - **`v0.9.2` — Bandeja del sistema, blindajes RAM y Discord 20 MB:** `SystemTrayIcon` nativo (`ksni` D-Bus sin GTK en Linux + `Shell_NotifyIconW` en Windows, `minimize_to_tray: false` por defecto), instancia única por IPC (`show`), cierre limpio del motor local, pausa automática del monitor VU en bandeja, liberación de `player-frame`, `shrink_to_fit()` en `win_ram_buffer`, límite Discord actualizado a **20 MB** (`[10, 20, 50] MB`) y poda de ~2.280 líneas muertas de `ui/components.slint`.
+- **`v0.9.3` — Fundaciones Semánticas y DX:** `[profile.dev] debug = "line-tables-only"`, `VolumeThrottler` en sliders de volumen, test determinista de los 7 temas (`src/theme_tests.rs`), tokens semánticos en `ui/theme.slint`, migración de los estilos `Theme.is-*` en 9 archivos `.slint` y poda de 36 tokens sin uso.
 
-### ⏳ Planificadas (v0.9.3 – v0.9.9)
-- **`v0.9.3` — Fundaciones Semánticas y DX:**
-  - `[profile.dev] debug = "line-tables-only"` en `Cargo.toml` para acelerar compilación/enlace local con Skia.
-  - Throttle en el slider de volumen (`src/main.rs`) para evitar tormentas de hilos/`pactl`.
-  - Test determinista de valores de los 7 temas en Rust (`ui.global::<Theme>()`), ~27 tokens semánticos en `ui/theme.slint`, migración de los ~67 sitios de `Theme.is-*` y eliminación de 38 tokens muertos.
+### ⏳ Planificadas (v0.9.4 – v0.9.9)
 - **`v0.9.4` — Blindaje Backend (Split Nivel 1) y Sonidos en Windows:**
   - Separación mecánica de funciones libres sin estado de `src/engine.rs` (`engine/{mod,windows_capture,linux_args}.rs`, cero cambios de lógica), validada de forma aislada en CI Linux + Windows.
   - **Paridad de sonidos de feedback en Windows:** implementar `play_feedback_sound` en Windows (al encender/apagar replay, iniciar/detener grabación y guardar clip) sin dependencias pesadas ni hooks, igualando la experiencia de Linux.

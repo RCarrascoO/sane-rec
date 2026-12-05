@@ -34,28 +34,6 @@ export global Theme {
         root.active-theme == "custom" ? root.custom-surface :
         #131118;
 
-    out property <color> surface-dim:
-        root.performance-mode ? #0B0B0D :
-        root.active-theme == "light" ? #E4DCF0 :
-        root.active-theme == "rutaahorro" ? #EBE5DB :
-        root.active-theme == "rutaahorro-dark" ? #11140F :
-        root.active-theme == "oled" ? #000000 :
-        root.active-theme == "minecraft" ? #141415 :
-        root.active-theme == "fortnite" ? #040B20 :
-        root.active-theme == "custom" ? root.custom-surface.darker(0.08) :
-        #100E15;
-
-    out property <color> surface-container-lowest:
-        root.performance-mode ? #09090B :
-        root.active-theme == "light" ? #FFFFFF :
-        root.active-theme == "rutaahorro" ? #FFFFFF :
-        root.active-theme == "rutaahorro-dark" ? #0F120E :
-        root.active-theme == "oled" ? #000000 :
-        root.active-theme == "minecraft" ? #18181A :
-        root.active-theme == "fortnite" ? #040B20 :
-        root.active-theme == "custom" ? root.custom-surface.darker(0.18) :
-        #0D0B12;
-
     out property <color> surface-container-low:
         root.performance-mode ? #141418 :
         root.active-theme == "light" ? #F2ECF9 :
@@ -220,15 +198,6 @@ export global Theme {
     out property <color> error:
         root.active-theme == "minecraft" ? #C32F2F :
         #F2B8B5;
-    out property <color> on-error:
-        root.active-theme == "minecraft" ? #FFFFFF :
-        #601410;
-    out property <color> error-container:
-        root.active-theme == "minecraft" ? #9E2424 :
-        #8C1D18;
-    out property <color> on-error-container:
-        root.active-theme == "minecraft" ? #FFFFFF :
-        #F9DEDC;
 
     // Textos y Bordes
     out property <color> on-surface:
@@ -263,51 +232,13 @@ export global Theme {
         root.active-theme == "custom" ? root.custom-outline :
         #938F99;
 
-    out property <color> outline-variant:
-        root.active-theme == "light" ? #CAC4D0 :
-        root.active-theme == "rutaahorro" ? #E2DBD2 :
-        root.active-theme == "rutaahorro-dark" ? #2F382B :
-        root.active-theme == "oled" ? #222028 :
-        root.active-theme == "minecraft" ? #555555 :
-        root.active-theme == "fortnite" ? #234B8C :
-        root.active-theme == "custom" ? root.custom-outline.darker(0.3) :
-        #49454F;
-
     // Radios de esquina (M3 Expressive)
-    out property <length> radius-xs:
-        root.performance-mode ? 2px :
-        root.is-minecraft ? 0px :
-        root.is-fortnite ? 4px :
-        root.active-theme == "custom" ? (8px * root.custom-radius-scale) :
-        8px;
-
     out property <length> radius-sm:
         root.performance-mode ? 2px :
         root.is-minecraft ? 0px :
         root.is-fortnite ? 4px :
         root.active-theme == "custom" ? (12px * root.custom-radius-scale) :
         12px;
-
-    out property <length> radius-md:
-        root.performance-mode ? 2px :
-        root.is-minecraft ? 0px :
-        root.is-fortnite ? 4px :
-        root.active-theme == "custom" ? (16px * root.custom-radius-scale) :
-        16px;
-
-    out property <length> radius-lg:
-        root.performance-mode ? 2px :
-        root.is-minecraft ? 0px :
-        root.is-fortnite ? 4px :
-        root.active-theme == "custom" ? (20px * root.custom-radius-scale) :
-        20px;
-
-    out property <length> radius-xl:
-        root.performance-mode ? 2px :
-        root.is-minecraft ? 0px :
-        root.is-fortnite ? 4px :
-        root.active-theme == "custom" ? (28px * root.custom-radius-scale) :
-        28px;
 
     out property <length> radius-full:
         root.performance-mode ? 4px :
@@ -316,9 +247,6 @@ export global Theme {
 
     // Estados funcionales armónicos M3 + Tokens exactos HTML v4
     out property <color> success: #A8DAB5;
-    out property <color> on-success: #133800;
-    out property <color> success-container: #295111;
-    out property <color> on-success-container: #C2EF9F;
 
     // Mint (Tile activo de audio + Live pill del HTML v4)
     out property <color> mint:
@@ -478,38 +406,11 @@ export global Theme {
         #8C839B;
 
     out property <color> warning: #FDD663;
-    out property <color> on-warning: #3E2E00;
-    out property <color> warning-container: #5C4300;
-    out property <color> on-warning-container: #FFE082;
 
     // Tipografía
     out property <string> font-family: "sans-serif";
     out property <string> display-font: root.is-rutaahorro ? "Fraunces" : root.font-family;
-
-    out property <length> font-headline: 28px;
-    out property <length> font-title-large: 22px;
-    out property <length> font-title-medium: 16px;
-    out property <length> font-title-small: 14px;
-    out property <length> font-body-large: 15px;
     out property <length> font-body-medium: 13px;
-    out property <length> font-body-small: 12px;
-    out property <length> font-label-large: 14px;
-    out property <length> font-label-medium: 12px;
-    out property <length> font-label-small: 10px;
-
-    // Aliases para máxima compatibilidad con código existente
-    out property <length> corner-small: radius-xs;
-    out property <length> corner-medium: radius-sm;
-    out property <length> corner-large: radius-md;
-    out property <length> corner-full: radius-full;
-
-    out property <length> space-xs: 4px;
-    out property <length> space-sm: 8px;
-    out property <length> space-md: 12px;
-    out property <length> space-lg: 16px;
-    out property <length> space-xl: 20px;
-    out property <length> space-xxl: 24px;
-    out property <length> space-xxxl: 32px;
 }
 
 export { Theme as M3Theme }
