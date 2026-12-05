@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Config, QualityTier};
+use crate::config::Config;
+#[cfg(any(target_os = "windows", test))]
+use crate::config::QualityTier;
 use crate::discovery::{new_hidden_command, resolve_binary};
 use crate::profiles::EncoderProfile;
 

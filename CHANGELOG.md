@@ -1,5 +1,10 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.9.4 - 2026-12-05 — Blindaje Backend y Sonidos en Windows
+- **Paridad de sonidos de feedback en Windows (`src/engine/feedback_sound.rs`, `Cargo.toml`):** Implementada reproducción nativa vía `PlaySoundW` (`Win32_Media_Audio`, cero dependencias nuevas y sin interferir con WASAPI/`cpal`) para los 6 eventos del motor (*encender/apagar repetición*, *iniciar/detener grabación*, *clip guardado* y *compresión Discord/aviso*), usando los `.wav` nativos de `%SystemRoot%\Media\` con fallback automático a tonos PCM sintetizados en RAM (fade-in/fade-out anti-clic).
+- **Split Nivel 1 del motor (`src/engine/{mod,windows_capture,linux_args,feedback_sound}.rs`):** Separación 100% mecánica de las funciones libres sin estado de `src/engine.rs` (4.943 líneas) en submódulos dedicados, manteniendo todas las firmas públicas y comportamiento idénticos en Linux y Windows.
+- **Cobertura de tests cross-platform (`src/engine/feedback_sound.rs`):** Nuevos tests unitarios que validan el mapeo de los 6 eventos de Windows y la cabecera `RIFF/WAVE` + rango de amplitud del sintetizador PCM en Linux y Windows CI.
+
 ## v0.9.3 - 2026-12-05 — Fundaciones Semánticas y DX
 - **Compilación local más rápida (`Cargo.toml`):** Añadido `[profile.dev] debug = "line-tables-only"` para acelerar builds incrementales y enlazado con Skia sin perder backtraces legibles ni afectar `release`.
 - **Throttle anti-tormenta en sliders de volumen (`src/main.rs`):** Nuevo `VolumeThrottler` con coalescing cada `90 ms` en `on_set_volume_system` y `on_set_volume_mic`, eliminando tormentas de hilos/`pactl`/escrituras a disco al arrastrar y garantizando el guardado del valor final en reposo.
