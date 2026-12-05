@@ -100,7 +100,7 @@ export component WelcomeModal inherits Rectangle {
                                 padding-left: 8px;
                                 padding-right: 8px;
                                 Text {
-                                    text: root.app-version + " · Hotfix";
+                                    text: root.app-version + " · Bandeja";
                                     font-size: 10px;
                                     font-weight: 800;
                                     color: Theme.on-primary-container;
@@ -135,24 +135,24 @@ export component WelcomeModal inherits Rectangle {
                 WelcomeHighlight {
                     is-first: true;
                     icon-name: "bolt";
-                    title: "Clips instantáneos limpios a 60 FPS";
-                    desc: "Corregimos la doble escritura en atajos globales (Niri/Wayland) y fijamos framerate constante en el búfer en RAM.";
+                    title: "Nuevo: bandeja del sistema (opcional)";
+                    desc: "Activa la opción de minimizar a la bandeja al cerrar en Ajustes para dejar sane-rec corriendo en segundo plano sin ventana (desactivado por defecto).";
                 }
                 WelcomeHighlight {
                     icon-name: "volume_up";
-                    title: "Audio estable y compresión Discord segura";
-                    desc: "Saneamiento AAC al recortar, protección anti-loopback en PipeWire/EasyEffects y escritura atómica en baja prioridad para Discord <10 MB.";
+                    title: "Instancia única inteligente";
+                    desc: "Volver a abrir sane-rec mientras está en la bandeja recupera tu ventana al instante.";
                 }
                 WelcomeHighlight {
                     icon-name: "play";
-                    title: "Reproductor embebido afinado";
-                    desc: "Corregimos la barra de progreso al abrir clips nuevos para una vista previa fluida a 60 FPS.";
+                    title: "Eficiencia real en segundo plano";
+                    desc: "Al ocultarse en la bandeja se pausa el monitor de audio, se libera la memoria del reproductor y el cierre detiene limpiamente el motor.";
                 }
                 WelcomeHighlight {
                     is-last: true;
                     icon-name: "tune";
-                    title: "Explora los temas y opciones";
-                    desc: "Prueba el modo Día / Noche en Pixel y RutaAhorro, revisa tu calidad de video en Ajustes y configura tus atajos favoritos.";
+                    title: "Reproductor y CI afinados";
+                    desc: "Barra de tiempo controlada sin saltos al arrastrar y menor peso de interfaz.";
                 }
             }
 

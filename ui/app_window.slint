@@ -13,6 +13,7 @@ import { AudioModal } from "modals/audio_modal.slint";
 import { PlayerModal } from "modals/player_modal.slint";
 import { WelcomeModal } from "modals/welcome_modal.slint";
 
+export { SaneTray } from "tray.slint";
 export { Theme, ClipEntry, OutputEntry, WindowEntry, AudioDeviceEntry }
 
 component V4NavItem inherits Rectangle {
@@ -155,6 +156,7 @@ export component AppWindow inherits Window {
     callback toggle-dual-clip(bool);
     callback toggle-benchmark-mode(bool);
     callback toggle-performance-mode(bool);
+    callback toggle-minimize-to-tray(bool);
     callback select-watermark-mode(string);
     callback open-logs-folder();
     callback open-github-repo();
@@ -198,6 +200,7 @@ export component AppWindow inherits Window {
     in-out property <bool> dual-clip: false;
     in-out property <bool> benchmark-mode: false;
     in-out property <bool> performance-mode: false;
+    in-out property <bool> minimize-to-tray: false;
     in-out property <string> watermark-mode: "off";
     in-out property <string> crash-log-path: "";
     in-out property <int> discord-target-mb: 10;
@@ -721,6 +724,7 @@ export component AppWindow inherits Window {
                         selected-profile-name: root.selected-profile-name;
                         active-system-profile: root.active-system-profile;
                         performance-mode: root.performance-mode;
+                        minimize-to-tray: root.minimize-to-tray;
                         benchmark-mode: root.benchmark-mode;
                         app-version: root.app-version;
                         has-update: root.has-update;
@@ -752,6 +756,7 @@ export component AppWindow inherits Window {
                         import-hardware-profile => { root.import-hardware-profile(); }
                         refresh-hardware-profiles => { root.refresh-hardware-profiles(); }
                         toggle-performance-mode(v) => { root.toggle-performance-mode(v); }
+                        toggle-minimize-to-tray(v) => { root.minimize-to-tray = v; root.toggle-minimize-to-tray(v); }
                         toggle-benchmark-mode(v) => { root.toggle-benchmark-mode(v); }
                         trigger-update => { root.trigger-update(); }
                         open-logs-folder => { root.open-logs-folder(); }

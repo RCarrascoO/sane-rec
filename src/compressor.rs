@@ -157,7 +157,7 @@ pub fn compress_to_target_size(
         cmd.creation_flags(0x08000000);
     }
 
-    cmd.args(["-y", "-err_detect", "ignore_err", "-fflags", "+genpts+discardcorrupt", "-i"]).arg(input_path);
+    cmd.args(["-y", "-err_detect", "ignore_err", "-fflags", "+genpts+discardcorrupt", "-loglevel", "error", "-nostats", "-i"]).arg(input_path);
     if let Some(ref wm_path) = watermark_path {
         cmd.arg("-i").arg(wm_path);
     }

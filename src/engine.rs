@@ -933,7 +933,10 @@ impl ReplayEngine {
             return Err(EngineError::AlreadyRunning);
         }
 
-        self.win_ram_buffer.lock().unwrap().clear();
+        if let Ok(mut q) = self.win_ram_buffer.lock() {
+            q.clear();
+            q.shrink_to_fit();
+        }
 
         let config = self.config();
         let active_profile = config
@@ -1255,7 +1258,10 @@ impl ReplayEngine {
             let _ = child.wait();
         }
         *self.start_time.lock().unwrap() = None;
-        self.win_ram_buffer.lock().unwrap().clear();
+        if let Ok(mut q) = self.win_ram_buffer.lock() {
+            q.clear();
+            q.shrink_to_fit();
+        }
         play_feedback_sound("device-removed");
         Ok(())
     }

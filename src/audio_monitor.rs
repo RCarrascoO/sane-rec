@@ -12,6 +12,7 @@ pub struct AudioPeakMonitor {
     system_peak: Arc<AtomicU32>,
     mic_peak: Arc<AtomicU32>,
     running: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
     _threads: Vec<JoinHandle<()>>,
 }
 
@@ -21,6 +22,7 @@ impl AudioPeakMonitor {
         let system_peak = Arc::new(AtomicU32::new(0));
         let mic_peak = Arc::new(AtomicU32::new(0));
         let running = Arc::new(AtomicBool::new(true));
+        let paused = Arc::new(AtomicBool::new(false));
 
         let mut threads = Vec::new();
 
@@ -30,6 +32,7 @@ impl AudioPeakMonitor {
             {
                 let peak_store = Arc::clone(&system_peak);
                 let is_running = Arc::clone(&running);
+                let paused = Arc::clone(&paused);
                 let device = custom_sink
                     .filter(|s| !s.is_empty() && s != "PipeWire Default Sink")
                     .map(|s| {
@@ -44,7 +47,7 @@ impl AudioPeakMonitor {
                 let handle = thread::Builder::new()
                     .name("sane-rec-vu-system".into())
                     .spawn(move || {
-                        run_peak_loop(&device, peak_store, is_running);
+                        run_peak_loop(&device, peak_store, is_running, paused);
                     })
                     .ok();
 
@@ -57,6 +60,7 @@ impl AudioPeakMonitor {
             {
                 let peak_store = Arc::clone(&mic_peak);
                 let is_running = Arc::clone(&running);
+                let paused = Arc::clone(&paused);
                 let device = custom_mic
                     .filter(|m| !m.is_empty() && m != "Desactivado")
                     .unwrap_or_else(|| "@DEFAULT_SOURCE@".to_string());
@@ -64,7 +68,7 @@ impl AudioPeakMonitor {
                 let handle = thread::Builder::new()
                     .name("sane-rec-vu-mic".into())
                     .spawn(move || {
-                        run_peak_loop(&device, peak_store, is_running);
+                        run_peak_loop(&device, peak_store, is_running, paused);
                     })
                     .ok();
 
@@ -80,11 +84,12 @@ impl AudioPeakMonitor {
             {
                 let peak_store = Arc::clone(&system_peak);
                 let is_running = Arc::clone(&running);
+                let paused = Arc::clone(&paused);
                 let dev_sink = custom_sink;
                 let handle = thread::Builder::new()
                     .name("sane-rec-vu-system".into())
                     .spawn(move || {
-                        run_cpal_peak_loop(true, dev_sink, peak_store, is_running);
+                        run_cpal_peak_loop(true, dev_sink, peak_store, is_running, paused);
                     })
                     .ok();
 
@@ -97,11 +102,12 @@ impl AudioPeakMonitor {
             {
                 let peak_store = Arc::clone(&mic_peak);
                 let is_running = Arc::clone(&running);
+                let paused = Arc::clone(&paused);
                 let dev_mic = custom_mic;
                 let handle = thread::Builder::new()
                     .name("sane-rec-vu-mic".into())
                     .spawn(move || {
-                        run_cpal_peak_loop(false, dev_mic, peak_store, is_running);
+                        run_cpal_peak_loop(false, dev_mic, peak_store, is_running, paused);
                     })
                     .ok();
 
@@ -115,6 +121,7 @@ impl AudioPeakMonitor {
             system_peak,
             mic_peak,
             running,
+            paused,
             _threads: threads,
         }
     }
@@ -128,6 +135,9 @@ impl AudioPeakMonitor {
     pub fn mic_peak(&self) -> f32 {
         (self.mic_peak.load(Ordering::Relaxed) as f32) / 1000.0
     }
+
+    /// Pausa o reanuda el monitor de picos de audio (al minimizar a la bandeja).
+    pub fn set_paused(&self, paused: bool) { self.paused.store(paused, Ordering::Relaxed); }
 }
 
 impl Drop for AudioPeakMonitor {
@@ -138,11 +148,16 @@ impl Drop for AudioPeakMonitor {
 
 /// Bucle continuo que lee muestras PCM de 16-bit de `parec` y calcula el valor pico con suavizado exponencial en Linux.
 #[cfg(target_os = "linux")]
-fn run_peak_loop(device: &str, peak_store: Arc<AtomicU32>, running: Arc<AtomicBool>) {
+fn run_peak_loop(device: &str, peak_store: Arc<AtomicU32>, running: Arc<AtomicBool>, paused: Arc<AtomicBool>) {
     let mut smoothed: f32 = 0.0;
     let mut buffer = [0u8; 640]; // 320 muestras de 16-bit mono @ 8000Hz = 40ms
 
     while running.load(Ordering::Relaxed) {
+        if paused.load(Ordering::Relaxed) {
+            peak_store.store(0, Ordering::Relaxed);
+            thread::sleep(Duration::from_millis(250));
+            continue;
+        }
         let child = Command::new("parec")
             .args([
                 "-d",
@@ -164,7 +179,7 @@ fn run_peak_loop(device: &str, peak_store: Arc<AtomicU32>, running: Arc<AtomicBo
         };
 
         if let Some(mut stdout) = child.stdout.take() {
-            while running.load(Ordering::Relaxed) {
+            while running.load(Ordering::Relaxed) && !paused.load(Ordering::Relaxed) {
                 match stdout.read_exact(&mut buffer) {
                     Ok(()) => {
                         let mut max_abs: i16 = 0;
@@ -214,6 +229,7 @@ fn run_cpal_peak_loop(
     device_opt: Option<String>,
     peak_store: Arc<AtomicU32>,
     running: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
 ) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use std::sync::Mutex;
@@ -221,6 +237,11 @@ fn run_cpal_peak_loop(
     let host = cpal::default_host();
 
     while running.load(Ordering::Relaxed) {
+        if paused.load(Ordering::Relaxed) {
+            peak_store.store(0, Ordering::Relaxed);
+            thread::sleep(Duration::from_millis(250));
+            continue;
+        }
         let device = if is_loopback {
             if let Some(ref name) = device_opt {
                 let clean_name = name.strip_prefix("loopback:").unwrap_or(name);
@@ -357,7 +378,7 @@ fn run_cpal_peak_loop(
         let mut next_check = std::time::Instant::now() + Duration::from_millis(1000);
 
         let mut should_reconnect = false;
-        while running.load(Ordering::Relaxed) {
+        while running.load(Ordering::Relaxed) && !paused.load(Ordering::Relaxed) {
             if dead.load(Ordering::Relaxed) {
                 should_reconnect = true;
                 break;

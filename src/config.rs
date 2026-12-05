@@ -248,6 +248,8 @@ pub struct UiConfig {
     #[serde(default)]
     pub performance_mode: bool,
     #[serde(default)]
+    pub minimize_to_tray: bool,
+    #[serde(default)]
     pub seen_welcome_version: String,
 }
 
@@ -261,6 +263,7 @@ impl Default for UiConfig {
             theme: default_ui_theme(),
             custom_theme_name: None,
             performance_mode: false,
+            minimize_to_tray: false,
             seen_welcome_version: String::new(),
         }
     }

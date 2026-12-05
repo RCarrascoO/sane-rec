@@ -67,6 +67,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         None => {
+            // Si ya hay una GUI viva (p. ej. oculta en la bandeja), traerla de vuelta
+            if ipc::send_command_sync("show").is_ok_and(|r| r.is_ok()) {
+                return Ok(());
+            }
             // Modo GUI interactivo con Slint
             run_gui()?;
         }
@@ -733,6 +737,9 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     apply_theme_to_ui(&ui, &config);
     ui.set_performance_mode(perf_mode);
     ui.global::<Theme>().set_performance_mode(perf_mode);
+    ui.set_minimize_to_tray(config.ui.minimize_to_tray);
+    let tray = SaneTray::new()?;
+    tray.set_tray_visible(config.ui.minimize_to_tray);
     ui.set_watermark_mode(config.video.watermark_mode.clone().into());
     ui.set_crash_log_path(
         sane_rec::crash_handler::get_crash_log_path()
@@ -896,6 +903,16 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
                     while let Some(cmd) = rx.recv().await {
                         let action = cmd.action.clone();
+                        if action == "show" {
+                            cmd.ok("Ventana mostrada");
+                            let ui_weak_clone = ui_weak_ipc.clone();
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = ui_weak_clone.upgrade() {
+                                    let _ = ui.show();
+                                }
+                            });
+                            continue;
+                        }
                         let was_running = engine_for_ipc.is_running();
 
                         if action == "save" {
@@ -1543,6 +1560,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_player_open(false);
                 ui.set_player_playing(false);
+                ui.set_player_frame(slint::Image::default());
             }
         });
     }
@@ -1557,6 +1575,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_player_open(false);
                 ui.set_player_playing(false);
+                ui.set_player_frame(slint::Image::default());
             }
 
             let current_dir = resolve_active_output_dir(&engine_clone, &output_dir);
@@ -2801,6 +2820,61 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let ui_weak = ui.as_weak();
+        let tray_weak = tray.as_weak();
+        let engine_clone = local_engine.clone();
+        ui.on_toggle_minimize_to_tray(move |enabled| {
+            if let Some(ref eng) = engine_clone {
+                let mut cfg = eng.config();
+                cfg.ui.minimize_to_tray = enabled;
+                let _ = cfg.save();
+                eng.update_config(cfg);
+            } else if let Ok(mut cfg) = Config::load() {
+                cfg.ui.minimize_to_tray = enabled;
+                let _ = cfg.save();
+            }
+
+            if let Some(t) = tray_weak.upgrade() {
+                t.set_tray_visible(enabled);
+            }
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_minimize_to_tray(enabled);
+                let msg = if enabled {
+                    "Minimizar a la bandeja activado."
+                } else {
+                    "Minimizar a la bandeja desactivado."
+                };
+                show_toast(&ui, "info", msg);
+            }
+        });
+
+        let ui_weak_tray = ui.as_weak();
+        tray.on_open_window(move || {
+            if let Some(ui) = ui_weak_tray.upgrade() {
+                let _ = ui.show();
+            }
+        });
+        tray.on_save_clip(|| {
+            std::thread::spawn(|| {
+                let _ = ipc::send_command_sync("save");
+            });
+        });
+        tray.on_toggle_replay(|| {
+            std::thread::spawn(|| {
+                let _ = ipc::send_command_sync("toggle");
+            });
+        });
+        tray.on_toggle_recording(|| {
+            std::thread::spawn(|| {
+                let _ = ipc::send_command_sync("record_toggle");
+            });
+        });
+        tray.on_quit(|| {
+            let _ = slint::quit_event_loop();
+        });
+    }
+
+    {
+        let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
         ui.on_select_watermark_mode(move |mode| {
             let mode_str = match mode.as_str() {
@@ -3004,6 +3078,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let status_epoch = status_epoch.clone();
         let timer_interval_ms = if perf_mode { 1000 } else { 66 };
         let status_tick_mod = if perf_mode { 1 } else { 8 };
+        let tray_weak_timer = tray.as_weak();
+        let mut last_window_active: Option<bool> = None;
         timer.start(
             slint::TimerMode::Repeated,
             std::time::Duration::from_millis(timer_interval_ms),
@@ -3013,6 +3089,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 let window_visible = ui.window().is_visible();
                 let window_active = window_visible && !ui.window().is_minimized();
+                if last_window_active != Some(window_active) {
+                    last_window_active = Some(window_active);
+                    if let Some(ref audio_mon) = audio_mon_clone {
+                        audio_mon.set_paused(!window_active);
+                    }
+                }
 
                 // Actualiza VU meters en Inicio (active_view == 0) o con el modal de audio abierto.
                 // Solo dispara set_* si cambió > 0.006 (en silencio = 0 redibujos, anti-RTSS).
@@ -3036,6 +3118,13 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 if ticks % status_tick_mod == 0 {
                     let epoch = status_epoch.load(std::sync::atomic::Ordering::SeqCst);
                     let status_opt = status_snapshot.lock().ok().and_then(|status| status.clone());
+
+                    if let Some(ref status) = status_opt {
+                        if let Some(t) = tray_weak_timer.upgrade() {
+                            t.set_replay_active(status.is_running);
+                            t.set_recording(status.is_recording);
+                        }
+                    }
 
                     if window_active
                         && !replay_toggling.load(std::sync::atomic::Ordering::SeqCst)
@@ -3119,7 +3208,19 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     ui.run()?;
+    drop(tray);
     clip_player.stop();
+    // Cierre limpio del motor local (nunca tocar módulos de un daemon externo)
+    if !daemon_running_flag.load(std::sync::atomic::Ordering::SeqCst) {
+        if let Some(ref eng) = local_engine {
+            if eng.is_recording() {
+                let _ = eng.stop_continuous_recording();
+            }
+            if eng.is_running() {
+                let _ = eng.stop_replay();
+            }
+        }
+    }
     Ok(())
 }
 

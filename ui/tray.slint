@@ -1,0 +1,45 @@
+export component SaneTray inherits SystemTrayIcon {
+    in property <bool> tray-visible: false;
+    in property <bool> replay-active: false;
+    in property <bool> recording: false;
+
+    visible: tray-visible;
+    icon: @image-url("../assets/sane-rec-tray.png");
+    tooltip: recording
+        ? "sane-rec — Grabando"
+        : (replay-active ? "sane-rec — Repetición activa" : "sane-rec");
+    title: "sane-rec";
+
+    callback save-clip();
+    callback toggle-replay();
+    callback toggle-recording();
+    callback open-window();
+    callback quit();
+
+    clicked => { open-window(); }
+
+    Menu {
+        MenuItem {
+            title: replay-active ? "Repetición: activa" : "Repetición: inactiva";
+            activated => { toggle-replay(); }
+        }
+        MenuItem {
+            title: recording ? "Detener grabación" : "Grabar pantalla";
+            activated => { toggle-recording(); }
+        }
+        MenuItem {
+            title: "Guardar último clip";
+            enabled: replay-active;
+            activated => { save-clip(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Abrir sane-rec";
+            activated => { open-window(); }
+        }
+        MenuItem {
+            title: "Salir";
+            activated => { quit(); }
+        }
+    }
+}

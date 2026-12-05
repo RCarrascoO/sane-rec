@@ -130,6 +130,7 @@ export component SettingsView inherits Rectangle {
     in-out property <string> selected-profile-name: "";
     in-out property <string> active-system-profile: "";
     in-out property <bool> performance-mode: false;
+    in-out property <bool> minimize-to-tray: false;
     in-out property <bool> benchmark-mode: false;
     in-out property <string> app-version: "";
     in-out property <bool> has-update: false;
@@ -161,6 +162,7 @@ export component SettingsView inherits Rectangle {
     callback import-hardware-profile();
     callback refresh-hardware-profiles();
     callback toggle-performance-mode(bool);
+    callback toggle-minimize-to-tray(bool);
     callback toggle-benchmark-mode(bool);
     callback trigger-update();
     callback open-logs-folder();
@@ -354,9 +356,15 @@ export component SettingsView inherits Rectangle {
                     }
 
                     V4A16Row {
-                        is-last: true;
                         SRow { title: "Modo Rendimiento (0% GPU en UI)"; sub: "Renderizado por software mientras juegas";
                             V4Switch { checked: root.performance-mode; toggled(v) => { root.performance-mode = v; Theme.performance-mode = v; root.toggle-performance-mode(v); } }
+                        }
+                    }
+
+                    V4A16Row {
+                        is-last: true;
+                        SRow { title: "Minimizar a la bandeja al cerrar"; sub: "Mantiene sane-rec en segundo plano con ícono en la barra";
+                            V4Switch { checked: root.minimize-to_tray; toggled(v) => { root.minimize-to_tray = v; root.toggle-minimize-to_tray(v); } }
                         }
                     }
                 }
