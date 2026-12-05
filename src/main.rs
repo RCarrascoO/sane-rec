@@ -3828,6 +3828,9 @@ mod tests {
         assert!(ui.get_community_themes_list().row_count() >= 2);
         assert!((theme_global.get_custom_radius_scale() - 0.5).abs() < f32::EPSILON);
 
+        // Snapshot determinista de los 7 temas de fábrica + performance-mode (reutiliza el mismo EventLoop Winit)
+        theme_tests::assert_all_seven_themes_snapshot(&ui);
+
         let _ = std::fs::remove_dir_all(&empty_dir);
     }
 
@@ -3881,3 +3884,6 @@ mod tests {
         assert_eq!(cli_stop.command, Some(Commands::Stop));
     }
 }
+
+#[cfg(test)]
+mod theme_tests;
