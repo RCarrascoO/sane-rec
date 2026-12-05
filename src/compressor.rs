@@ -1,7 +1,7 @@
 //! Módulo de compresión inteligente para redes y Discord (Modo Doble Clip).
 //!
 //! Calcula la tasa de bits (bitrate) óptima según la duración del clip para garantizar
-//! que el archivo resultante no exceda el límite deseado (ej. 10 MB para Discord Gratuito)
+//! que el archivo resultante no exceda el límite deseado (ej. 20 MB para Discord Gratuito)
 //! manteniendo la mayor fidelidad de imagen y sonido posible mediante escalado adaptativo.
 
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ pub fn get_discord_clip_path(original_path: &Path) -> PathBuf {
 pub fn calculate_compression_parameters(duration_secs: f64, target_mb: f64) -> (u32, u32, &'static str) {
     let duration = duration_secs.max(1.0);
 
-    // Margen de seguridad del 12% para el contenedor MP4/MKV, moov atom y headers de paquete (<10 MB estricto)
+    // Margen de seguridad del 12% para el contenedor MP4/MKV, moov atom y headers de paquete (<target_mb estricto)
     let total_bits_budget = target_mb * 8.0 * 1024.0 * 1024.0 * 0.88;
     let total_bps = total_bits_budget / duration;
 
@@ -83,7 +83,7 @@ pub fn calculate_compression_parameters(duration_secs: f64, target_mb: f64) -> (
     (video_kbps, audio_kbps, scale_filter)
 }
 
-/// Comprime un clip de vídeo para ajustarlo a un límite de tamaño específico en megabytes (ej. 10 MB).
+/// Comprime un clip de vídeo para ajustarlo a un límite de tamaño específico en megabytes (ej. 20 MB).
 pub fn compress_to_target_size(
     input_path: &Path,
     output_path: &Path,

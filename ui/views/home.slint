@@ -222,7 +222,7 @@ export component HomeView inherits Rectangle {
     in property <string> audio-sink: ""; in property <string> audio-mic-source: "";
     in property <float> volume-system: 1.0; in property <float> volume-mic: 0.85;
     in property <float> system-volume-peak: 0.0; in property <float> mic-volume-peak: 0.0;
-    in property <int> discord-target-mb: 10; in property <string> last-saved-clip: "";
+    in property <int> discord-target-mb: 20; in property <string> last-saved-clip: "";
     in property <[ClipEntry]> recent-clips: []; in property <bool> has-update: false; in property <string> update-version: "";
 
     callback toggle-replay(); callback save-clip(); callback select-replay-duration(int);

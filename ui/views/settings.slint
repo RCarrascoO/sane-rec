@@ -113,7 +113,7 @@ export component SettingsView inherits Rectangle {
     in-out property <string> selected-community-theme: "";
     in-out property <string> output-path: "";
     in-out property <bool> dual-clip: false;
-    in-out property <int> discord-target-mb: 10;
+    in-out property <int> discord-target-mb: 20;
     in-out property <string> watermark-mode: "off";
     in-out property <string> shortcut-save: "F10";
     in-out property <string> shortcut-record: "F9";
@@ -218,9 +218,9 @@ export component SettingsView inherits Rectangle {
                     }
 
                     V4A16Row {
-                        SRow { title: "Copia automática para Discord"; sub: "Copia comprimida <10 MB lista para pegar";
+                        SRow { title: "Copia automática para Discord"; sub: "Copia comprimida <" + root.discord-target-mb + " MB lista para pegar";
                             V4Switch { checked: root.dual-clip; toggled(v) => { root.dual-clip = v; root.toggle-dual-clip(v); } }
-                            ConnInt { width: 132px; options: [8, 10, 25]; suffix: " MB"; selected: root.discord-target-mb; picked(v) => { root.discord-target-mb = v; root.set-discord-target-mb(v); } }
+                            ConnInt { width: 132px; options: [10, 20, 50]; suffix: " MB"; selected: root.discord-target-mb; picked(v) => { root.discord-target-mb = v; root.set-discord-target-mb(v); } }
                         }
                     }
 

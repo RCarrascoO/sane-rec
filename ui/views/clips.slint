@@ -25,7 +25,7 @@ component ClipTag inherits Rectangle {
 
 component ClipCard inherits Rectangle {
     in property <ClipEntry> item;
-    in property <int> discord-target-mb: 10;
+    in property <int> discord-target-mb: 20;
 
     callback play-clip(string);
     callback compress-clip-for-discord(string);
@@ -109,7 +109,7 @@ export component ClipsView inherits Rectangle {
     in property <[ClipEntry]> gallery-clips: [];
     in property <[ClipEntry]> discord-clips: [];
     in property <string> output-path: "";
-    in property <int> discord-target-mb: 10;
+    in property <int> discord-target-mb: 20;
     in-out property <int> filter-mode: 0;
     // Paginación: renderiza de 18 en 18 para 60 FPS fluidos incluso con 300+ clips
     in-out property <int> visible-limit: 18;

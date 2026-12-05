@@ -151,7 +151,7 @@ impl Default for AudioConfig {
 }
 
 fn default_discord_target_mb() -> u32 {
-    10
+    20
 }
 
 pub fn default_output_dir() -> PathBuf {
@@ -947,7 +947,7 @@ mod tests {
         assert_eq!(cfg.storage.filename_format, "Replay_%Y-%m-%d_%H-%M-%S");
         assert_eq!(cfg.storage.format, "mp4");
         assert!(!cfg.storage.dual_clip);
-        assert_eq!(cfg.storage.discord_target_mb, 10);
+        assert_eq!(cfg.storage.discord_target_mb, 20);
 
         assert_eq!(cfg.profile.active_profile, "sane-safe");
         assert_eq!(cfg.profile.selected_hardware_profile, None);

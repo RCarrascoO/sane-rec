@@ -3696,9 +3696,9 @@ mod tests {
         ui.set_dual_clip(true);
         assert_eq!(ui.get_dual_clip(), true);
 
-        assert_eq!(ui.get_discord_target_mb(), 10);
-        ui.set_discord_target_mb(15);
-        assert_eq!(ui.get_discord_target_mb(), 15);
+        assert_eq!(ui.get_discord_target_mb(), 20);
+        ui.set_discord_target_mb(50);
+        assert_eq!(ui.get_discord_target_mb(), 50);
 
         // Verificación de propiedades de Backend multiplataforma
         assert_eq!(ui.get_backend_title(), "Wayland / niri");
