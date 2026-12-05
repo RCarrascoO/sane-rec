@@ -1,4 +1,4 @@
-# Hoja de Ruta (Roadmap) — sane-rec (Actualizado v0.8.8 / Plan v0.8.9 – v1.0.0)
+# Hoja de Ruta (Roadmap) — sane-rec (Actualizado v0.9.2 / Plan v0.9.3 – v1.0.0)
 
 Documento oficial de planificación técnica y evolución de la arquitectura para **sane-rec**.
 
@@ -24,16 +24,17 @@ Documento oficial de planificación técnica y evolución de la arquitectura par
   │    • Compatibilidad robusta FFmpeg 9.x y MP4 fragmentado anti-cor│
   │    • Marca de agua opt-in (`sane-rec` corner watermark)         │
   ├──────────────────────────────────────────────────────────────────┤
-  │ 4. HIGIENE, DIAGNÓSTICO TRANSPARENTE & INFORMACIÓN UI            │ [🚧 EN CURSO v0.8.9]
+  │ 4. HIGIENE, DIAGNÓSTICO TRANSPARENTE & INFORMACIÓN UI            │ [✅ COMPLETADO v0.8.9]
   │    • Cero clips de 0 KB / toasts reales y consistencia de estado │
   │    • Fallback robusto `GetAsyncKeyState` y hotkeys globales      │
   │    • Aviso 720p60 del reproductor y control de aceleración       │
   │    • Tarjeta de logs de diagnóstico, benchmarks y créditos GitHub│
   ├──────────────────────────────────────────────────────────────────┤
-  │ 5. REWORK COMPLETO DE UI SLINT & SYSTEM TRAY MULTIPLATAFORMA     │ [⏳ PRÓXIMA FASE v0.9.x]
-  │    • Rediseño total de la experiencia visual en Slint (M3 Expr.) │
-  │    • System Tray nativo: SNI D-Bus (Linux) y NotifyIconW (Win32) │
-  │    • Cierre a segundo plano sin interrumpir búfer ni hotkeys     │
+  │ 5. REWORK UI SLINT, SYSTEM TRAY & CONSOLIDACIÓN FRONTEND         │ [🚧 EN CURSO v0.9.x]
+  │    • UI modular Slint 1.18 + System Tray nativo (v0.9.0–v0.9.2)  │
+  │    • Fundaciones semánticas, split backend y sonidos Win (9.3-4) │
+  │    • Identidad visual propia, Temas 2.0 y Editor in-app (9.5-7)  │
+  │    • Miniaturas en Clips, reproductor eficiente y RC 1.0 (9.8-9) │
   ├──────────────────────────────────────────────────────────────────┤
   │ 6. CONSOLIDACIÓN ESTABLE (v1.0.0)                                │ [🔮 FUTURO v1.0.0]
   │    • Graduación definitiva de funciones experimentales          │
