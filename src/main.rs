@@ -3408,23 +3408,45 @@ fn duration_cache() -> &'static std::sync::Mutex<std::collections::HashMap<PathB
     CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
+fn thumbnail_cache() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, Option<sane_rec::thumbnails::ClipThumbData>>> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Option<sane_rec::thumbnails::ClipThumbData>>>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+fn rgb_to_slint_image(rgb: &[u8], width: u32, height: u32) -> slint::Image {
+    let expected = (width as usize) * (height as usize) * 3;
+    if width == 0 || height == 0 || rgb.len() < expected {
+        return slint::Image::default();
+    }
+    let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(&rgb[..expected], width, height);
+    slint::Image::from_rgb8(buf)
+}
+
 /// Actualiza el modelo de clips de la galería leyendo únicamente metadatos de archivos (<2ms)
-/// y calculando las duraciones con ffprobe en segundo plano con caché en memoria.
+/// y calculando duraciones + miniaturas RGB24 en RAM en segundo plano con caché.
 fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
     let clips = sane_rec::get_recent_clips(output_dir);
     if clips.is_empty() {
         ui.set_gallery_clips(std::rc::Rc::new(slint::VecModel::default()).into());
         ui.set_discord_clips(std::rc::Rc::new(slint::VecModel::default()).into());
         ui.set_recent_clips(std::rc::Rc::new(slint::VecModel::default()).into());
+        ui.set_has_ambient_backdrop(false);
         return;
     }
 
+    let first_clip_path = clips[0].path.clone();
     let mut missing_paths: Vec<PathBuf> = Vec::new();
+    let mut missing_thumbs: Vec<PathBuf> = Vec::new();
+    let mut cached_first_thumb: Option<sane_rec::thumbnails::ClipThumbData> = None;
+
     let entries: Vec<ClipEntry> = {
         let cache_guard = duration_cache().lock().ok();
+        let thumb_guard = thumbnail_cache().lock().ok();
         clips
             .into_iter()
-            .map(|c| {
+            .enumerate()
+            .map(|(idx, c)| {
                 let date_str = c
                     .modified
                     .map(|t| {
@@ -3442,6 +3464,25 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
                     missing_paths.push(c.path.clone());
                     "...".to_string()
                 };
+
+                let (has_thumbnail, thumbnail) = match thumb_guard
+                    .as_ref()
+                    .and_then(|map| map.get(&c.path))
+                {
+                    Some(Some(data)) => {
+                        if idx == 0 {
+                            cached_first_thumb = Some(data.clone());
+                        }
+                        (true, rgb_to_slint_image(&data.rgb, data.width, data.height))
+                    }
+                    Some(None) => (false, slint::Image::default()),
+                    None => {
+                        if idx < 12 {
+                            missing_thumbs.push(c.path.clone());
+                        }
+                        (false, slint::Image::default())
+                    }
+                };
                 let is_discord = c.name.contains("_discord");
 
                 ClipEntry {
@@ -3451,12 +3492,30 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
                     duration_text: duration_text.into(),
                     filepath: c.path.to_string_lossy().to_string().into(),
                     is_discord,
+                    has_thumbnail,
+                    thumbnail,
                 }
             })
             .collect()
     };
 
-    let recent_entries: Vec<ClipEntry> = entries.iter().take(3).cloned().collect();
+    if let Some(ref data) = cached_first_thumb {
+        let amb = sane_rec::thumbnails::make_ambient_rgb(
+            &data.rgb,
+            data.width,
+            data.height,
+            sane_rec::thumbnails::AMBIENT_W,
+            sane_rec::thumbnails::AMBIENT_H,
+        );
+        ui.set_ambient_backdrop(rgb_to_slint_image(
+            &amb,
+            sane_rec::thumbnails::AMBIENT_W,
+            sane_rec::thumbnails::AMBIENT_H,
+        ));
+        ui.set_has_ambient_backdrop(true);
+    }
+
+    let recent_entries: Vec<ClipEntry> = entries.iter().take(5).cloned().collect();
     let discord_entries: Vec<ClipEntry> = entries.iter().filter(|c| c.is_discord).cloned().collect();
     ui.set_gallery_clips(std::rc::Rc::new(slint::VecModel::from(entries.clone())).into());
     ui.set_discord_clips(std::rc::Rc::new(slint::VecModel::from(discord_entries)).into());
@@ -3499,6 +3558,64 @@ fn update_gallery_model(ui: &AppWindow, output_dir: &std::path::Path) {
                                 if item.filepath.as_str() == path_str {
                                     item.duration_text = dur.clone().into();
                                     discord.set_row_data(i, item);
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    if !missing_thumbs.is_empty() {
+        let ui_weak = ui.as_weak();
+        std::thread::spawn(move || {
+            for path in missing_thumbs {
+                let extracted = sane_rec::thumbnails::extract_clip_thumbnail(
+                    &path,
+                    sane_rec::thumbnails::THUMB_W,
+                    sane_rec::thumbnails::THUMB_H,
+                );
+                if let Ok(mut map) = thumbnail_cache().lock() {
+                    map.insert(path.clone(), extracted.clone());
+                }
+                let Some(data) = extracted else {
+                    continue;
+                };
+                let is_first = path == first_clip_path;
+                let amb_rgb = if is_first {
+                    Some(sane_rec::thumbnails::make_ambient_rgb(
+                        &data.rgb,
+                        data.width,
+                        data.height,
+                        sane_rec::thumbnails::AMBIENT_W,
+                        sane_rec::thumbnails::AMBIENT_H,
+                    ))
+                } else {
+                    None
+                };
+                let path_str = path.to_string_lossy().to_string();
+                let ui_weak_step = ui_weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_weak_step.upgrade() {
+                        use slint::Model;
+                        let thumb_img = rgb_to_slint_image(&data.rgb, data.width, data.height);
+                        if let Some(amb) = amb_rgb {
+                            ui.set_ambient_backdrop(rgb_to_slint_image(
+                                &amb,
+                                sane_rec::thumbnails::AMBIENT_W,
+                                sane_rec::thumbnails::AMBIENT_H,
+                            ));
+                            ui.set_has_ambient_backdrop(true);
+                        }
+                        for model in [ui.get_gallery_clips(), ui.get_recent_clips(), ui.get_discord_clips()] {
+                            for i in 0..model.row_count() {
+                                if let Some(mut item) = model.row_data(i) {
+                                    if item.filepath.as_str() == path_str {
+                                        item.has_thumbnail = true;
+                                        item.thumbnail = thumb_img.clone();
+                                        model.set_row_data(i, item);
+                                    }
                                 }
                             }
                         }

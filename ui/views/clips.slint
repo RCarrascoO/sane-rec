@@ -55,6 +55,18 @@ component ClipCard inherits Rectangle {
             background: root.item.is-discord ? @linear-gradient(135deg, #1E3E33 0%, #172026 100%)
                                              : @linear-gradient(135deg, #33274D 0%, #1F1A2B 100%);
 
+            if root.item.has-thumbnail: Image {
+                width: 100%;
+                height: 100%;
+                source: root.item.thumbnail;
+                image-fit: cover;
+            }
+            if root.item.has-thumbnail: Rectangle {
+                width: 100%;
+                height: 100%;
+                background: #100E1652;
+            }
+
             Rectangle {
                 width: 38px;
                 height: 38px;

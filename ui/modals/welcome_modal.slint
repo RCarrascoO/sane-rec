@@ -100,7 +100,7 @@ export component WelcomeModal inherits Rectangle {
                                 padding-left: 8px;
                                 padding-right: 8px;
                                 Text {
-                                    text: root.app-version + " · Bandeja";
+                                    text: root.app-version + " · Sane Material";
                                     font-size: 10px;
                                     font-weight: 800;
                                     color: Theme.on-primary-container;
@@ -111,9 +111,9 @@ export component WelcomeModal inherits Rectangle {
                     }
 
                     Text {
-                        text: "¡sane-rec " + root.app-version + " ya está aquí!";
+                        text: "¿Ahora tengo tu atención?";
                         font-family: Theme.display-font;
-                        font-size: 18px;
+                        font-size: 19px;
                         font-weight: 800;
                         color: Theme.on-surface;
                         wrap: word-wrap;
@@ -122,7 +122,7 @@ export component WelcomeModal inherits Rectangle {
             }
 
             Text {
-                text: "Esta es una actualización hotfix enfocada en estabilidad al clipear y comprimir. Aprovecha para explorar la interfaz renovada, probar los temas Día / Noche y ajustar el perfil ideal para tu PC.";
+                text: "sane-rec estrena identidad visual con Sane Material (Noche y Día), miniaturas reales en RAM y un Inicio diseñado para acompañarte en tu segundo monitor con 0% GPU extra.";
                 font-size: 11px;
                 color: Theme.on-surface-variant;
                 wrap: word-wrap;
@@ -134,25 +134,25 @@ export component WelcomeModal inherits Rectangle {
 
                 WelcomeHighlight {
                     is-first: true;
-                    icon-name: "bolt";
-                    title: "Nuevo: bandeja del sistema (opcional)";
-                    desc: "Activa la opción de minimizar a la bandeja al cerrar en Ajustes para dejar sane-rec corriendo en segundo plano sin ventana (desactivado por defecto).";
+                    icon-name: "play";
+                    title: "Escenario protagonista y miniaturas reales";
+                    desc: "Tu último clip domina la pantalla de Inicio con su fotograma real y fondo ambiental en RAM (0% desgaste SSD), junto a miniaturas reales en Galería.";
                 }
                 WelcomeHighlight {
                     icon-name: "volume_up";
-                    title: "Instancia única inteligente";
-                    desc: "Volver a abrir sane-rec mientras está en la bandeja recupera tu ventana al instante.";
+                    title: "Dock vivo de estudio para 2.º monitor";
+                    desc: "Fuente de pantalla, FPS y medidores VU segmentados de Audio PC y Micrófono en una sola barra legible de reojo mientras juegas.";
                 }
                 WelcomeHighlight {
-                    icon-name: "play";
-                    title: "Eficiencia real en segundo plano";
-                    desc: "Al ocultarse en la bandeja se pausa el monitor de audio, se libera la memoria del reproductor y el cierre detiene limpiamente el motor.";
+                    icon-name: "bolt";
+                    title: "Tema Sane Material (y Pixel OG preservado)";
+                    desc: "Paleta extraída del ícono de sane-rec, bordes limpios de 1px y soporte responsive para monitores 16:10 y pantallas grandes. El tema anterior sigue disponible como Pixel (OG).";
                 }
                 WelcomeHighlight {
                     is-last: true;
                     icon-name: "tune";
-                    title: "Compresión Discord actualizada a 20 MB";
-                    desc: "Adaptada al nuevo límite gratuito de Discord (presets 10 / 20 / 50 MB) y barra de reproductor controlada sin saltos.";
+                    title: "Sonidos DSP unificados y binario autocontenido";
+                    desc: "Identidad sonora propia idéntica en Linux y Windows, y ejecutable Windows con CRT estático sin dependencias externas.";
                 }
             }
 

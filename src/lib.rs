@@ -9,6 +9,7 @@ pub mod ipc;
 pub mod player;
 pub mod profiles;
 pub mod profiles_manager;
+pub mod thumbnails;
 pub mod updater;
 
 pub use audio_monitor::AudioPeakMonitor;

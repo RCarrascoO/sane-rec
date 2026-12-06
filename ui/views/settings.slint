@@ -239,7 +239,7 @@ export component SettingsView inherits Rectangle {
                         spacing: 8px;
                         SRow {
                             title: "Temas visuales y comunidad";
-                            sub: "Cambia entre modo Día / Noche para Pixel y RutaAhorro";
+                            sub: "Cambia entre modo Día / Noche para Sane Material, Pixel (OG) y RutaAhorro";
                             ConnGroup {
                                 width: 146px;
                                 selected: Theme.is-light-mode ? "day" : "night";
@@ -248,12 +248,16 @@ export component SettingsView inherits Rectangle {
                                     if (v == "day") {
                                         if (root.active-theme == "rutaahorro-dark" || root.active-theme == "rutaahorro") {
                                             root.active-theme = "rutaahorro"; Theme.active-theme = "rutaahorro"; root.select-theme("rutaahorro");
+                                        } else if (root.active-theme == "pixel-og" || root.active-theme == "pixel-og-light") {
+                                            root.active-theme = "pixel-og-light"; Theme.active-theme = "pixel-og-light"; root.select-theme("pixel-og-light");
                                         } else {
                                             root.active-theme = "light"; Theme.active-theme = "light"; root.select-theme("light");
                                         }
                                     } else {
                                         if (root.active-theme == "rutaahorro" || root.active-theme == "rutaahorro-dark") {
                                             root.active-theme = "rutaahorro-dark"; Theme.active-theme = "rutaahorro-dark"; root.select-theme("rutaahorro-dark");
+                                        } else if (root.active-theme == "pixel-og" || root.active-theme == "pixel-og-light") {
+                                            root.active-theme = "pixel-og"; Theme.active-theme = "pixel-og"; root.select-theme("pixel-og");
                                         } else {
                                             root.active-theme = "dark"; Theme.active-theme = "dark"; root.select-theme("dark");
                                         }
@@ -266,14 +270,26 @@ export component SettingsView inherits Rectangle {
                             HorizontalLayout {
                                 spacing: 6px;
                                 ThemeSwatch {
-                                    label: "Pixel";
-                                    dot: Theme.is-light-mode ? #6750A4 : #D5C1FF;
+                                    label: "Sane Material";
+                                    dot: #6E3EA1;
                                     active: root.active-theme == "dark" || root.active-theme == "light";
                                     picked => {
                                         if (Theme.is-light-mode) {
                                             root.active-theme = "light"; Theme.active-theme = "light"; root.select-theme("light");
                                         } else {
                                             root.active-theme = "dark"; Theme.active-theme = "dark"; root.select-theme("dark");
+                                        }
+                                    }
+                                }
+                                ThemeSwatch {
+                                    label: "Pixel (OG)";
+                                    dot: Theme.is-light-mode ? #6750A4 : #D5C1FF;
+                                    active: root.active-theme == "pixel-og" || root.active-theme == "pixel-og-light";
+                                    picked => {
+                                        if (Theme.is-light-mode) {
+                                            root.active-theme = "pixel-og-light"; Theme.active-theme = "pixel-og-light"; root.select-theme("pixel-og-light");
+                                        } else {
+                                            root.active-theme = "pixel-og"; Theme.active-theme = "pixel-og"; root.select-theme("pixel-og");
                                         }
                                     }
                                 }

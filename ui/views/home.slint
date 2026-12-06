@@ -1,29 +1,300 @@
-// Inicio: clon visual 1:1 del Master Blueprint HTML v4.
-// Sin datos mock: todo estado proviene de las propiedades in del motor real.
+// sane-rec v0.9.5 — Inicio: Escenario Protagonista (Melo) + Columna Táctil + Dock Vivo (iNiR Material)
+// Responsive real: compacto (<640px) -> 1080p -> 16:10 / 1440p / ultrawide (centrado <= 1120px).
 
 import { Theme } from "../theme.slint";
 import { ClipEntry } from "../types.slint";
-import { V4Switch, V4ConnBtn, V4CtaPill, V4PillBtn, V4Meter } from "../v4_ui.slint";
+import { V4Switch, V4ConnBtn, V4CtaPill, V4PillBtn } from "../v4_ui.slint";
 import { M3Icon } from "../components.slint";
 import { ScrollView } from "std-widgets.slint";
 
-component HeroReplayCard inherits Rectangle {
+// Medidor VU segmentado de 10 bloques: legible de reojo en un 2.º monitor (0% GPU).
+component SegmentedVuMeter inherits HorizontalLayout {
+    in property <float> level: 0.0;
+    in property <bool> active: false;
+    height: 8px;
+    spacing: 3px;
+
+    for idx in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
+        horizontal-stretch: 1;
+        height: 8px;
+        border-radius: Theme.is-minecraft ? 0px : 2px;
+        background: (root.active && root.level >= (idx + 1) * 0.095)
+            ? (idx >= 8 ? Theme.tertiary : idx >= 7 ? Theme.warning : Theme.meter-fill)
+            : Theme.surface-container-highest;
+    }
+}
+
+// Escenario Protagonista: muestra la miniatura real del último clip (estilo Melo)
+// o una portada serena con el personaje de sane-rec cuando aún no hay clips.
+component LatestClipStage inherits Rectangle {
+    in property <[ClipEntry]> recent-clips: [];
+    in property <int> discord-target-mb: 20;
+    in property <int> selected-fps: 60;
+    in property <bool> is-recording: false;
+    in property <string> recording-time: "00:00";
+
+    callback play-clip(string);
+    callback compress-clip-for-discord(string);
+    callback open-clips-view();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    clip: true;
+    border-radius: Theme.r-card;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    background: @linear-gradient(135deg, #2B1D45 0%, #1B1726 60%, #151419 100%);
+
+    // 1) Miniatura real del último clip si existe
+    if root.recent-clips.length > 0 && root.recent-clips[0].has-thumbnail: Image {
+        width: 100%;
+        height: 100%;
+        source: root.recent-clips[0].thumbnail;
+        image-fit: cover;
+    }
+
+    // 2) Cuando aún no hay clips (o mientras decodifica el 1.er frame), marca sutil del personaje
+    if root.recent-clips.length == 0 || !root.recent-clips[0].has-thumbnail: Image {
+        x: Math.floor((parent.width - self.width) / 2px) * 1px;
+        y: Math.floor((parent.height - self.height) / 2px) * 1px;
+        width: Math.floor(min(parent.width, parent.height) * 0.62 / 1px) * 1px;
+        height: self.width;
+        source: @image-url("../../assets/sane-rec.png");
+        image-fit: contain;
+        opacity: root.recent-clips.length == 0 ? 0.28 : 0.14;
+    }
+
+    // Scrim limpio de lectura sobre cualquier juego
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(180deg, #100E1688 0%, #100E161E 38%, #100E16DB 80%, #100E16F2 100%);
+    }
+
+    // Contenido superpuesto
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        // Cabecera del escenario
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: 8px;
+
+            Rectangle {
+                height: 24px;
+                border-radius: Theme.r-btn;
+                background: root.is-recording ? #7A233AE6 : #14121AC8;
+                border-width: 1px;
+                border-color: root.is-recording ? #E56B7399 : #F2EDE429;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    Text {
+                        text: root.is-recording ? ("Grabando · " + root.recording-time) :
+                              root.recent-clips.length > 0 ? "Último clip guardado" : "Escenario listo";
+                        font-size: 10px;
+                        font-weight: 700;
+                        color: #F2EDE4;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 24px;
+                border-radius: Theme.r-btn;
+                background: #14121AB8;
+                HorizontalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    Text {
+                        text: root.recent-clips.length > 0
+                            ? (root.recent-clips[0].duration-text + " · " + root.recent-clips[0].file-size)
+                            : (root.selected-fps + " FPS · RAM");
+                        font-size: 10px;
+                        font-weight: 700;
+                        color: #CFC8D8;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Centro: Orbe de reproducción si hay clip
+        Rectangle {
+            vertical-stretch: 1;
+            background: Colors.transparent;
+
+            if root.recent-clips.length > 0: Rectangle {
+                x: Math.floor((parent.width - self.width) / 2px) * 1px;
+                y: Math.floor((parent.height - self.height) / 2px) * 1px;
+                width: 52px;
+                height: 52px;
+                border-radius: 26px;
+                background: play-touch.has-hover ? #FAF7F2 : #F2EDE4E8;
+                border-width: 1px;
+                border-color: #FFFFFF40;
+
+                M3Icon {
+                    x: 17px;
+                    y: 16px;
+                    name: "play";
+                    icon-size: 20px;
+                    icon-color: #211530;
+                }
+
+                play-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.play-clip(root.recent-clips[0].filepath); }
+                }
+            }
+        }
+
+        // Pie: metadatos + acciones rápidas
+        if root.recent-clips.length > 0: HorizontalLayout {
+            spacing: 10px;
+            alignment: space-between;
+            cross-axis-alignment: end;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 2px;
+                Text {
+                    text: root.recent-clips[0].date-text;
+                    font-size: 10px;
+                    font-weight: 700;
+                    color: #C9A9F0;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.recent-clips[0].filename;
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: #FAF7F2;
+                    overflow: elide;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+
+                Rectangle {
+                    height: 30px;
+                    border-radius: Theme.r-btn;
+                    background: disc-touch.has-hover ? #FAF7F2 : #F2EDE4;
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        Text {
+                            text: "Discord <" + root.discord-target-mb + " MB";
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: #211530;
+                            vertical-alignment: center;
+                        }
+                    }
+                    disc-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.compress-clip-for-discord(root.recent-clips[0].filepath); }
+                    }
+                }
+
+                Rectangle {
+                    height: 30px;
+                    border-radius: Theme.r-btn;
+                    background: gal-touch.has-hover ? #F2EDE438 : #F2EDE424;
+                    border-width: 1px;
+                    border-color: #F2EDE433;
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        Text {
+                            text: "Galería →";
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: #FAF7F2;
+                            vertical-alignment: center;
+                        }
+                    }
+                    gal-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-clips-view(); }
+                    }
+                }
+            }
+        }
+
+        if root.recent-clips.length == 0: HorizontalLayout {
+            spacing: 10px;
+            alignment: space-between;
+            cross-axis-alignment: end;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 2px;
+                Text {
+                    text: "Aún no hay clips guardados";
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: #FAF7F2;
+                    overflow: elide;
+                }
+                Text {
+                    text: "Tu último clip aparecerá aquí con vista previa instantánea";
+                    font-size: 11px;
+                    color: #C5BDD0;
+                    overflow: elide;
+                }
+            }
+
+            Rectangle {
+                height: 30px;
+                border-radius: Theme.r-btn;
+                background: empty-gal.has-hover ? #F2EDE438 : #F2EDE424;
+                border-width: 1px;
+                border-color: #F2EDE433;
+                HorizontalLayout {
+                    padding-left: 11px;
+                    padding-right: 11px;
+                    Text {
+                        text: "Ver Clips →";
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: #FAF7F2;
+                        vertical-alignment: center;
+                    }
+                }
+                empty-gal := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-clips-view(); }
+                }
+            }
+        }
+    }
+}
+
+// Tarjeta de control rápido: Clips instantáneos
+component ReplayActionCard inherits Rectangle {
     in property <bool> running: false;
     in property <int> duration: 30;
     in property <string> shortcut: "F10";
     callback toggle();
     callback save();
     callback pick(int);
+
     min-width: 0px;
     preferred-width: 0px;
     clip: true;
-    background: Theme.hero-bg;
+    background: Theme.is-rutaahorro ? Theme.hero-bg : Theme.v4-surf;
     border-radius: Theme.r-card;
     border-width: Theme.v4-border-card-w;
-    border-color: Theme.hero-border;
-    animate background { duration: 220ms; easing: ease-out; }
+    border-color: Theme.is-rutaahorro ? Theme.hero-border : Theme.v4-border-card;
 
-    // Ilustración pop/grocery del banner "Mis listas de compra" de RutaAhorro
     if Theme.is-rutaahorro: Image {
         width: 100%;
         height: 100%;
@@ -33,8 +304,9 @@ component HeroReplayCard inherits Rectangle {
     }
 
     VerticalLayout {
-        padding: 16px;
-        spacing: 12px;
+        padding: 15px;
+        spacing: 11px;
+
         HorizontalLayout {
             spacing: 8px;
             alignment: space-between;
@@ -42,22 +314,44 @@ component HeroReplayCard inherits Rectangle {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 spacing: 2px;
-                Text { text: "Clips instantáneos"; font-size: 11px; font-weight: 700; color: Theme.hero-eyebrow-fg; overflow: elide; }
-                Text { text: root.duration == 120 ? "2 min" : (root.duration + " s"); font-family: Theme.display-font; font-size: 31px; font-weight: 800; color: Theme.hero-title-fg; overflow: elide; }
-                Text { text: "En memoria · 0% desgaste SSD"; font-size: 11px; color: Theme.hero-sub-fg; overflow: elide; }
+                Text {
+                    text: "Clips instantáneos";
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.is-rutaahorro ? Theme.hero-eyebrow-fg : Theme.on-surface-variant;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.duration == 120 ? "2 min" : (root.duration + " s");
+                    font-family: Theme.display-font;
+                    font-size: 32px;
+                    font-weight: 800;
+                    color: Theme.is-rutaahorro ? Theme.hero-title-fg : Theme.on-surface;
+                    overflow: elide;
+                }
+                Text {
+                    text: "En RAM · 0% desgaste SSD";
+                    font-size: 10px;
+                    color: Theme.is-rutaahorro ? Theme.hero-sub-fg : Theme.text-muted;
+                    overflow: elide;
+                }
             }
             VerticalLayout {
                 alignment: start;
                 V4Switch { checked: root.running; toggled => { root.toggle(); } }
             }
         }
+
+        Rectangle { vertical-stretch: 1; }
+
         HorizontalLayout {
             spacing: 3px;
-            V4ConnBtn { text: "15 s"; is-first: true; active: root.duration == 15; clicked => { root.pick(15); } }
-            V4ConnBtn { text: "30 s"; active: root.duration == 30; clicked => { root.pick(30); } }
-            V4ConnBtn { text: "60 s"; active: root.duration == 60; clicked => { root.pick(60); } }
-            V4ConnBtn { text: "2 min"; is-last: true; active: root.duration == 120; clicked => { root.pick(120); } }
+            V4ConnBtn { text: "15 s"; btn-height: 28px; is-first: true; active: root.duration == 15; clicked => { root.pick(15); } }
+            V4ConnBtn { text: "30 s"; btn-height: 28px; active: root.duration == 30; clicked => { root.pick(30); } }
+            V4ConnBtn { text: "60 s"; btn-height: 28px; active: root.duration == 60; clicked => { root.pick(60); } }
+            V4ConnBtn { text: "2 min"; btn-height: 28px; is-last: true; active: root.duration == 120; clicked => { root.pick(120); } }
         }
+
         V4CtaPill {
             variant: Theme.hero-cta-variant;
             enabled: root.running;
@@ -68,147 +362,350 @@ component HeroReplayCard inherits Rectangle {
     }
 }
 
-component HeroRecCard inherits Rectangle {
+// Tarjeta compacta de Grabación Continua (se ilumina al grabar)
+component RecCompactCard inherits Rectangle {
     in property <bool> recording: false;
     in property <string> time: "00:00";
     in property <string> shortcut: "F9";
     callback toggle();
+
     min-width: 0px;
     preferred-width: 0px;
     clip: true;
     background: root.recording ? Theme.tertiary-container : Theme.v4-surf;
-    border-radius: Theme.r-card;
+    border-radius: Theme.r-tile;
     border-width: Theme.v4-border-card-w;
     border-color: Theme.v4-border-card;
-    animate background { duration: 240ms; easing: ease-out; }
+    animate background { duration: 200ms; easing: ease-out; }
 
-    // Mapa isométrico del banner "Ruta recomendada" de RutaAhorro
-    if Theme.is-rutaahorro: Image {
-        x: Math.floor(parent.width * 0.35 / 1px) * 1px;
-        y: 0px;
-        width: Math.floor(parent.width * 0.65 / 1px) * 1px;
-        height: 100%;
-        source: @image-url("../../assets/rutaahorro/map_isometric.png");
-        image-fit: cover;
-        opacity: root.recording ? 0.14 : 0.24;
-    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        padding-top: 11px;
+        padding-bottom: 11px;
+        spacing: 10px;
+        alignment: space-between;
+        cross-axis-alignment: center;
 
-    VerticalLayout {
-        padding: 16px;
-        spacing: 12px;
         VerticalLayout {
-            spacing: 2px;
-            Text { text: "Grabar pantalla"; font-size: 11px; font-weight: 700; color: Theme.tertiary; overflow: elide; }
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 1px;
+            Text {
+                text: root.recording ? "Grabando MP4" : "Grabar pantalla";
+                font-size: 10px;
+                font-weight: 700;
+                color: Theme.tertiary;
+                overflow: elide;
+            }
             Text {
                 text: root.time;
                 font-family: Theme.display-font;
-                font-size: 30px;
+                font-size: 22px;
                 font-weight: 800;
                 color: root.recording ? Theme.on-tertiary-container : Theme.text-muted;
                 overflow: elide;
-                animate color { duration: 220ms; easing: ease-out; }
             }
-            Text { text: root.recording ? "Grabando pantalla en MP4" : "MP4 continuo"; font-size: 11px; color: Theme.on-surface-variant; overflow: elide; }
         }
-        Rectangle { vertical-stretch: 1; }
+
         V4CtaPill {
+            width: 116px;
             variant: root.recording ? "rec" : "tonal";
-            text: root.recording ? "Detener grabación" : "Grabar";
+            text: root.recording ? "Detener" : "Grabar";
             kbd: root.shortcut;
             clicked => { root.toggle(); }
         }
     }
 }
 
-component QsTileCapture inherits Rectangle {
+// Segmento del Dock Vivo inferior (Fuente / Audio PC / Micrófono)
+component DockCaptureSegment inherits Rectangle {
     in property <int> mode: 0;
     in property <string> screen: "";
     in property <string> resolution: "";
     in property <string> window: "";
+    in property <int> fps: 60;
     callback open();
+    callback toggle-fps();
+
     min-width: 0px;
     preferred-width: 0px;
-    background: Theme.secondary-container;
-    border-radius: Theme.r-tile;
-    border-width: Theme.v4-border-card-w;
-    border-color: Theme.v4-border-card;
-    clip: true;
+    background: seg-touch.has-hover ? Theme.v4-surf-high : Colors.transparent;
+
+    seg-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
 
     VerticalLayout {
-        padding: 13px;
-        spacing: 9px;
+        padding-left: 13px;
+        padding-right: 13px;
+        padding-top: 11px;
+        padding-bottom: 11px;
+        spacing: 6px;
+
         HorizontalLayout {
             spacing: 8px;
             alignment: space-between;
-            Rectangle {
-                width: 32px;
-                height: 32px;
-                border-radius: Theme.r-control-lg;
-                background: #00000029;
-                M3Icon { name: "monitor"; icon-size: 18px; icon-color: Theme.on-secondary-container; x: 7px; y: 7px; }
+            cross-axis-alignment: center;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 7px;
+                cross-axis-alignment: center;
+                M3Icon { name: "monitor"; icon-size: 15px; icon-color: Theme.on-surface; }
+                Text {
+                    text: root.mode == 1 && root.window != "" ? root.window : (root.screen != "" ? "Monitor " + root.screen : "Seleccionar pantalla");
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
             }
+
             Rectangle {
-                y: Math.floor((parent.height - self.height) / 2px) * 1px;
-                width: self.preferred-width;
                 height: 22px;
                 border-radius: Theme.r-btn;
-                background: #0000002E;
+                background: fps-touch.has-hover ? Theme.primary : Theme.primary-container;
                 HorizontalLayout {
-                    padding-left: 9px;
-                    padding-right: 9px;
-                    Text { text: root.mode == 0 ? "Pantalla" : (root.mode == 1 ? "Ventana" : "Área"); font-size: 10px; font-weight: 700; color: Theme.on-secondary-container; vertical-alignment: center; }
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        text: root.fps + " FPS";
+                        font-size: 10px;
+                        font-weight: 700;
+                        color: fps-touch.has-hover ? Theme.on-primary : Theme.on-primary-container;
+                        vertical-alignment: center;
+                    }
+                }
+                fps-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-fps(); }
                 }
             }
         }
-        VerticalLayout {
-            spacing: 1px;
-            Text { text: root.mode == 1 && root.window != "" ? root.window : (root.screen != "" ? "Monitor " + root.screen : "Seleccionar pantalla"); font-size: 12px; font-weight: 700; color: Theme.on-secondary-container; overflow: elide; }
-            Text { text: (root.resolution != "" ? root.resolution + " · " : "") + "Toca para cambiar"; font-size: 10px; color: Theme.on-secondary-container; overflow: elide; }
+
+        Text {
+            text: (root.mode == 0 ? "Pantalla completa" : root.mode == 1 ? "Ventana" : "Área") + (root.resolution != "" ? " · " + root.resolution : " · Toca para cambiar");
+            font-size: 10px;
+            color: Theme.text-muted;
+            overflow: elide;
         }
     }
-    TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
 }
 
-component QsTileAudio inherits Rectangle {
+component DockAudioSegment inherits Rectangle {
     in property <bool> active: false;
     in property <string> icon: "volume_up";
-    in property <float> volume: 1.0;
     in property <string> title: "";
-    in property <string> sub: "";
+    in property <float> volume: 1.0;
     in property <float> meter: 0.0;
     callback open();
+
     min-width: 0px;
     preferred-width: 0px;
-    background: root.active ? Theme.mint-container : Theme.v4-surf;
-    border-radius: Theme.r-tile;
-    border-width: Theme.v4-border-card-w;
-    border-color: Theme.v4-border-card;
-    clip: true;
-    animate background { duration: 200ms; easing: ease-out; }
+    background: seg-touch.has-hover ? Theme.v4-surf-high : Colors.transparent;
+
+    seg-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
 
     VerticalLayout {
-        padding: 13px;
-        spacing: 9px;
+        padding-left: 13px;
+        padding-right: 13px;
+        padding-top: 11px;
+        padding-bottom: 11px;
+        spacing: 8px;
+
         HorizontalLayout {
             spacing: 8px;
             alignment: space-between;
-            Rectangle {
-                width: 32px;
-                height: 32px;
-                border-radius: Theme.r-control-lg;
-                background: #00000029;
-                M3Icon { name: root.icon; icon-size: 18px; icon-color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; x: 7px; y: 7px; }
+            cross-axis-alignment: center;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 7px;
+                cross-axis-alignment: center;
+                M3Icon { name: root.icon; icon-size: 15px; icon-color: root.active ? Theme.mint : Theme.on-surface-variant; }
+                Text {
+                    text: root.title;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.on-surface;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
             }
-            Text { text: root.active ? Math.round(root.volume * 100) + "%" : "OFF"; font-size: 10px; font-weight: 700; color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; vertical-alignment: center; }
+
+            Text {
+                text: root.active ? Math.round(root.volume * 100) + "%" : "OFF";
+                font-size: 10px;
+                font-weight: 700;
+                color: root.active ? Theme.mint : Theme.text-muted;
+            }
         }
-        VerticalLayout {
-            spacing: 1px;
-            Text { text: root.title; font-size: 12px; font-weight: 700; color: root.active ? Theme.on-mint-container : Theme.on-surface; overflow: elide; }
-            Text { text: root.sub; font-size: 10px; color: root.active ? Theme.on-mint-container : Theme.on-surface-variant; overflow: elide; }
+
+        SegmentedVuMeter {
+            active: root.active;
+            level: root.active ? Math.max(root.meter, 0.08) : 0.0;
         }
-        V4Meter { level: root.active ? Math.max(root.meter, 0.05) : 0.0; }
     }
-    TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+}
+
+component RecentMiniCard inherits Rectangle {
+    in property <ClipEntry> item;
+    callback play(string);
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    height: 112px;
+    clip: true;
+    border-radius: Theme.r-tile;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+    background: Theme.v4-surf;
+
+    if root.item.has-thumbnail: Image {
+        width: 100%;
+        height: 100%;
+        source: root.item.thumbnail;
+        image-fit: cover;
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: mini-touch.has-hover
+            ? @linear-gradient(180deg, #100E1655 0%, #100E16C8 100%)
+            : @linear-gradient(180deg, #100E1638 0%, #100E16E8 100%);
+    }
+
+    Rectangle {
+        width: self.preferred-width;
+        x: Math.floor((parent.width - self.width - 8px) / 1px) * 1px;
+        y: 8px;
+        height: 20px;
+        border-radius: Theme.r-btn;
+        background: #14121ACC;
+        HorizontalLayout {
+            padding-left: 7px;
+            padding-right: 7px;
+            Text {
+                text: root.item.duration-text;
+                font-size: 9px;
+                font-weight: 700;
+                color: #F2EDE4;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if mini-touch.has-hover: Rectangle {
+        x: Math.floor((parent.width - self.width) / 2px) * 1px;
+        y: 26px;
+        width: 34px;
+        height: 34px;
+        border-radius: 17px;
+        background: #F2EDE4EE;
+        M3Icon { x: 10px; y: 9px; name: "play"; icon-size: 16px; icon-color: #211530; }
+    }
+
+    VerticalLayout {
+        x: 10px;
+        y: parent.height - 38px;
+        width: parent.width - 20px;
+        spacing: 1px;
+        Text { text: root.item.filename; font-size: 11px; font-weight: 700; color: #FAF7F2; overflow: elide; }
+        Text { text: root.item.date-text + " · " + root.item.file-size; font-size: 9px; color: #CFC8D8; overflow: elide; }
+    }
+
+    mini-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.play(root.item.filepath); }
+    }
+}
+
+component RecentRowCard inherits Rectangle {
+    in property <ClipEntry> item;
+    callback play(string);
+    callback discord(string);
+
+    height: 68px;
+    clip: true;
+    background: row-touch.has-hover ? Theme.v4-surf-high : Theme.v4-surf;
+    border-radius: Theme.r-tile;
+    border-width: Theme.v4-border-card-w;
+    border-color: Theme.v4-border-card;
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.play(root.item.filepath); }
+    }
+
+    HorizontalLayout {
+        padding: 7px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 92px;
+            height: 54px;
+            border-radius: Theme.r-control;
+            clip: true;
+            background: #1C1826;
+
+            if root.item.has-thumbnail: Image {
+                width: 100%;
+                height: 100%;
+                source: root.item.thumbnail;
+                image-fit: cover;
+            }
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: #100E1644;
+            }
+            Rectangle {
+                width: self.preferred-width;
+                x: 4px;
+                y: parent.height - 20px;
+                height: 16px;
+                border-radius: Theme.r-btn;
+                background: #14121AD9;
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 5px;
+                    Text {
+                        text: root.item.duration-text;
+                        font-size: 8px;
+                        font-weight: 700;
+                        color: #F2EDE4;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 2px;
+            Text { text: root.item.filename; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
+            Text { text: root.item.date-text + " · " + root.item.file-size; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
+        }
+
+        V4PillBtn {
+            variant: "tonal";
+            text: "Discord";
+            clicked => { root.discord(root.item.filepath); }
+        }
+    }
 }
 
 export component HomeView inherits Rectangle {
@@ -232,6 +729,11 @@ export component HomeView inherits Rectangle {
     callback play-clip(string); callback compress-clip-for-discord(string);
     callback open-clips-view(); callback open-settings-view();
 
+    // Altura del Escenario Principal adaptativa (se ajusta según haya tira de recientes o no)
+    property <length> stage-height: root.recent-clips.length > 1
+        ? Math.floor(max(260px, min(348px, root.height - 252px)) / 1px) * 1px
+        : Math.floor(max(270px, min(410px, root.height - 134px)) / 1px) * 1px;
+
     background: Colors.transparent;
 
     ScrollView {
@@ -247,102 +749,223 @@ export component HomeView inherits Rectangle {
             padding-bottom: 16px;
             spacing: 12px;
 
-            // Hero Deck: 2 columnas en desktop, 1 en compacto.
+            // ZONA 1: Escenario Asimétrico (Desktop)
             if !root.is-compact: HorizontalLayout {
+                height: root.stage-height;
                 spacing: 12px;
-                HeroReplayCard { horizontal-stretch: 132; running: root.is-running; duration: root.replay-duration; shortcut: root.shortcut-save; toggle => { root.toggle-replay(); } save => { root.save-clip(); } pick(d) => { root.select-replay-duration(d); } }
-                HeroRecCard { horizontal-stretch: 92; recording: root.is-recording; time: root.recording-time; shortcut: root.shortcut-record; toggle => { root.toggle-recording(); } }
-            }
-            if root.is-compact: VerticalLayout {
-                spacing: 12px;
-                HeroReplayCard { running: root.is-running; duration: root.replay-duration; shortcut: root.shortcut-save; toggle => { root.toggle-replay(); } save => { root.save-clip(); } pick(d) => { root.select-replay-duration(d); } }
-                HeroRecCard { recording: root.is-recording; time: root.recording-time; shortcut: root.shortcut-record; toggle => { root.toggle-recording(); } }
-            }
 
-            HorizontalLayout {
-                alignment: space-between;
-                spacing: 10px;
-                Text { text: "Captura y audio"; font-size: 12px; font-weight: 700; color: Theme.on-surface-variant; vertical-alignment: center; }
-                HorizontalLayout {
-                    width: 144px;
-                    spacing: 3px;
-                    V4ConnBtn { text: "30 FPS"; btn-height: 26px; is-first: true; active: root.selected-fps == 30; clicked => { root.select-fps(30); } }
-                    V4ConnBtn { text: "60 FPS"; btn-height: 26px; is-last: true; active: root.selected-fps == 60; clicked => { root.select-fps(60); } }
+                LatestClipStage {
+                    horizontal-stretch: 152;
+                    recent-clips: root.recent-clips;
+                    discord-target-mb: root.discord-target-mb;
+                    selected-fps: root.selected-fps;
+                    is-recording: root.is-recording;
+                    recording-time: root.recording-time;
+                    play-clip(p) => { root.play-clip(p); }
+                    compress-clip-for-discord(p) => { root.compress-clip-for-discord(p); }
+                    open-clips-view => { root.open-clips-view(); }
                 }
-            }
 
-            // Quick Settings Grid: 3 tiles en desktop, pila en compacto.
-            if !root.is-compact: HorizontalLayout {
-                spacing: 10px;
-                QsTileCapture { horizontal-stretch: 115; mode: root.capture-mode; screen: root.selected-screen; resolution: root.selected-resolution; window: root.selected-window; open => { root.open-capture-modal(); } }
-                QsTileAudio { horizontal-stretch: 100; active: root.audio-system; icon: "volume_up"; volume: root.volume-system; title: "Audio del PC"; sub: root.audio-system ? (root.audio-sink != "" ? root.audio-sink : "Activo · Predeterminado") : "Silenciado · Toca para abrir"; meter: root.system-volume-peak; open => { root.open-audio-modal(0); } }
-                QsTileAudio { horizontal-stretch: 100; active: root.audio-mic; icon: "mic"; volume: root.volume-mic; title: "Micrófono"; sub: root.audio-mic ? (root.audio-mic-source != "" ? root.audio-mic-source : "Activo") : "Toca para configurar"; meter: root.mic-volume-peak; open => { root.open-audio-modal(1); } }
-            }
-            if root.is-compact: VerticalLayout {
-                spacing: 10px;
-                QsTileCapture { mode: root.capture-mode; screen: root.selected-screen; resolution: root.selected-resolution; window: root.selected-window; open => { root.open-capture-modal(); } }
-                QsTileAudio { active: root.audio-system; icon: "volume_up"; volume: root.volume-system; title: "Audio del PC"; sub: root.audio-system ? (root.audio-sink != "" ? root.audio-sink : "Activo · Predeterminado") : "Silenciado · Toca para abrir"; meter: root.system-volume-peak; open => { root.open-audio-modal(0); } }
-                QsTileAudio { active: root.audio-mic; icon: "mic"; volume: root.volume-mic; title: "Micrófono"; sub: root.audio-mic ? (root.audio-mic-source != "" ? root.audio-mic-source : "Activo") : "Toca para configurar"; meter: root.mic-volume-peak; open => { root.open-audio-modal(1); } }
-            }
-
-            // Banner del último clip guardado.
-            if root.recent-clips.length > 0: Rectangle {
-                background: Theme.banner-bg;
-                border-radius: Theme.r-tile;
-                border-width: Theme.v4-border-card-w;
-                border-color: Theme.v4-border-card;
-                clip: true;
-                HorizontalLayout {
-                    padding-left: 13px;
-                    padding-right: 13px;
-                    padding-top: 11px;
-                    padding-bottom: 11px;
+                VerticalLayout {
+                    horizontal-stretch: 100;
                     spacing: 10px;
-                    alignment: space-between;
-                    HorizontalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 10px;
-                        cross-axis-alignment: center;
-                        Rectangle {
-                            width: 40px;
-                            height: 40px;
-                            border-radius: Theme.r-pill-sm;
-                            background: Theme.primary;
-                            M3Icon { name: "play"; icon-size: 20px; icon-color: Theme.on-primary; x: 10px; y: 10px; }
-                            TouchArea { width: 100%; height: 100%; mouse-cursor: pointer; clicked => { root.play-clip(root.recent-clips[0].filepath); } }
-                        }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            min-width: 0px;
-                            spacing: 1px;
-                            Text { text: root.recent-clips[0].filename; font-size: 12px; font-weight: 700; color: Theme.on-surface; overflow: elide; }
-                            Text { text: "Último clip · " + root.recent-clips[0].duration-text + " · " + root.recent-clips[0].file-size; font-size: 10px; color: Theme.on-surface-variant; overflow: elide; }
-                        }
+
+                    ReplayActionCard {
+                        vertical-stretch: 1;
+                        running: root.is-running;
+                        duration: root.replay-duration;
+                        shortcut: root.shortcut-save;
+                        toggle => { root.toggle-replay(); }
+                        save => { root.save-clip(); }
+                        pick(d) => { root.select-replay-duration(d); }
                     }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        alignment: end;
-                        V4PillBtn { variant: "tonal"; text: "Discord <" + root.discord-target-mb + " MB"; clicked => { root.compress-clip-for-discord(root.recent-clips[0].filepath); } }
-                        V4PillBtn { variant: "ghost"; text: "Todos →"; clicked => { root.open-clips-view(); } }
+
+                    RecCompactCard {
+                        recording: root.is-recording;
+                        time: root.recording-time;
+                        shortcut: root.shortcut-record;
+                        toggle => { root.toggle-recording(); }
                     }
                 }
             }
 
-            if root.recent-clips.length == 0: Rectangle {
-                background: Theme.banner-bg;
+            // ZONA 1: Apilado limpio (Modo Compacto)
+            if root.is-compact: VerticalLayout {
+                spacing: 10px;
+
+                LatestClipStage {
+                    height: 220px;
+                    recent-clips: root.recent-clips;
+                    discord-target-mb: root.discord-target-mb;
+                    selected-fps: root.selected-fps;
+                    is-recording: root.is-recording;
+                    recording-time: root.recording-time;
+                    play-clip(p) => { root.play-clip(p); }
+                    compress-clip-for-discord(p) => { root.compress-clip-for-discord(p); }
+                    open-clips-view => { root.open-clips-view(); }
+                }
+
+                ReplayActionCard {
+                    running: root.is-running;
+                    duration: root.replay-duration;
+                    shortcut: root.shortcut-save;
+                    toggle => { root.toggle-replay(); }
+                    save => { root.save-clip(); }
+                    pick(d) => { root.select-replay-duration(d); }
+                }
+
+                RecCompactCard {
+                    recording: root.is-recording;
+                    time: root.recording-time;
+                    shortcut: root.shortcut-record;
+                    toggle => { root.toggle-recording(); }
+                }
+            }
+
+            // ZONA 2: Dock Vivo Unificado (Widget iNiR Material — 1 fila en Desktop, apilado en Compacto)
+            if !root.is-compact: Rectangle {
+                height: 68px;
+                background: Theme.v4-surf;
                 border-radius: Theme.r-tile;
                 border-width: Theme.v4-border-card-w;
                 border-color: Theme.v4-border-card;
                 clip: true;
+
                 HorizontalLayout {
-                    padding-left: 13px;
-                    padding-right: 13px;
-                    padding-top: 11px;
-                    padding-bottom: 11px;
-                    spacing: 10px;
+                    width: 100%;
+                    height: 100%;
+
+                    DockCaptureSegment {
+                        horizontal-stretch: 115;
+                        mode: root.capture-mode;
+                        screen: root.selected-screen;
+                        resolution: root.selected-resolution;
+                        window: root.selected-window;
+                        fps: root.selected-fps;
+                        open => { root.open-capture-modal(); }
+                        toggle-fps => { root.select-fps(root.selected-fps == 60 ? 30 : 60); }
+                    }
+
+                    Rectangle { width: 1px; background: Theme.v4-border-card; }
+
+                    DockAudioSegment {
+                        horizontal-stretch: 100;
+                        active: root.audio-system;
+                        icon: "volume_up";
+                        title: "Audio del PC";
+                        volume: root.volume-system;
+                        meter: root.system-volume-peak;
+                        open => { root.open-audio-modal(0); }
+                    }
+
+                    Rectangle { width: 1px; background: Theme.v4-border-card; }
+
+                    DockAudioSegment {
+                        horizontal-stretch: 100;
+                        active: root.audio-mic;
+                        icon: "mic";
+                        title: "Micrófono";
+                        volume: root.volume-mic;
+                        meter: root.mic-volume-peak;
+                        open => { root.open-audio-modal(1); }
+                    }
+                }
+            }
+
+            if root.is-compact: Rectangle {
+                background: Theme.v4-surf;
+                border-radius: Theme.r-tile;
+                border-width: Theme.v4-border-card-w;
+                border-color: Theme.v4-border-card;
+                clip: true;
+
+                VerticalLayout {
+                    DockCaptureSegment {
+                        height: 62px;
+                        mode: root.capture-mode;
+                        screen: root.selected-screen;
+                        resolution: root.selected-resolution;
+                        window: root.selected-window;
+                        fps: root.selected-fps;
+                        open => { root.open-capture-modal(); }
+                        toggle-fps => { root.select-fps(root.selected-fps == 60 ? 30 : 60); }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.v4-border-card; }
+
+                    DockAudioSegment {
+                        height: 58px;
+                        active: root.audio-system;
+                        icon: "volume_up";
+                        title: "Audio del PC";
+                        volume: root.volume-system;
+                        meter: root.system-volume-peak;
+                        open => { root.open-audio-modal(0); }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.v4-border-card; }
+
+                    DockAudioSegment {
+                        height: 58px;
+                        active: root.audio-mic;
+                        icon: "mic";
+                        title: "Micrófono";
+                        volume: root.volume-mic;
+                        meter: root.mic-volume-peak;
+                        open => { root.open-audio-modal(1); }
+                    }
+                }
+            }
+
+            // ZONA 3: Más recientes (con miniaturas reales — 3 tarjetas en Desktop, lista en Vertical 9:16)
+            if root.recent-clips.length > 1: VerticalLayout {
+                spacing: 8px;
+
+                HorizontalLayout {
                     alignment: space-between;
-                    Text { text: "Aún no hay clips guardados — activa Clips instantáneos o inicia una grabación"; font-size: 11px; color: Theme.on-surface-variant; horizontal-stretch: 1; min-width: 0px; overflow: elide; vertical-alignment: center; }
-                    V4PillBtn { variant: "tonal"; text: "Ver Clips"; clicked => { root.open-clips-view(); } }
+                    Text {
+                        text: "Más recientes";
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        height: 24px;
+                        border-radius: Theme.r-btn;
+                        background: more-touch.has-hover ? Theme.v4-surf-high : Colors.transparent;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: "Ver galería completa →";
+                                font-size: 11px;
+                                font-weight: 700;
+                                color: Theme.on-surface-variant;
+                                vertical-alignment: center;
+                            }
+                        }
+                        more-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.open-clips-view(); }
+                        }
+                    }
+                }
+
+                if !root.is-compact: HorizontalLayout {
+                    height: 112px;
+                    spacing: 10px;
+                    if root.recent-clips.length > 1: RecentMiniCard { item: root.recent-clips[1]; play(p) => { root.play-clip(p); } }
+                    if root.recent-clips.length > 2: RecentMiniCard { item: root.recent-clips[2]; play(p) => { root.play-clip(p); } }
+                    if root.recent-clips.length > 3: RecentMiniCard { item: root.recent-clips[3]; play(p) => { root.play-clip(p); } }
+                }
+
+                if root.is-compact: VerticalLayout {
+                    spacing: 8px;
+                    if root.recent-clips.length > 1: RecentRowCard { item: root.recent-clips[1]; play(p) => { root.play-clip(p); } discord(p) => { root.compress-clip-for-discord(p); } }
+                    if root.recent-clips.length > 2: RecentRowCard { item: root.recent-clips[2]; play(p) => { root.play-clip(p); } discord(p) => { root.compress-clip-for-discord(p); } }
+                    if root.recent-clips.length > 3: RecentRowCard { item: root.recent-clips[3]; play(p) => { root.play-clip(p); } discord(p) => { root.compress-clip-for-discord(p); } }
+                    if root.recent-clips.length > 4: RecentRowCard { item: root.recent-clips[4]; play(p) => { root.play-clip(p); } discord(p) => { root.compress-clip-for-discord(p); } }
                 }
             }
         }
