@@ -8,9 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::Config;
-#[cfg(any(target_os = "windows", test))]
-use crate::config::QualityTier;
+use crate::config::{Config, QualityTier};
 use crate::discovery::{new_hidden_command, resolve_binary};
 use crate::profiles::EncoderProfile;
 
@@ -203,15 +201,25 @@ pub(crate) fn find_ts_sync(leftover: &[u8]) -> Option<usize> {
     })
 }
 
-/// Calcula el límite dinámico de RAM (MB) para `win_ram_buffer` según duración y `QualityTier`.
-#[cfg(any(target_os = "windows", test))]
-pub(crate) fn win_ram_buffer_max_mb(duration_secs: u32, max_memory_mb: u32, tier: QualityTier) -> usize {
+/// Calcula el límite dinámico de RAM (MB) para el búfer de repetición según duración y `QualityTier`
+/// (Low=12 MB/s, Medium=16 MB/s, High=22 MB/s), evitando truncamientos en grabaciones 60fps.
+pub(crate) fn effective_ram_buffer_max_mb(
+    duration_secs: u32,
+    max_memory_mb: u32,
+    tier: QualityTier,
+) -> usize {
     let factor = match tier {
         QualityTier::Low => 12,
         QualityTier::Medium => 16,
         QualityTier::High => 22,
     };
     ((duration_secs as usize) * factor).max(max_memory_mb as usize)
+}
+
+/// Alias mantenido para `win_ram_buffer` y pruebas existentes.
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn win_ram_buffer_max_mb(duration_secs: u32, max_memory_mb: u32, tier: QualityTier) -> usize {
+    effective_ram_buffer_max_mb(duration_secs, max_memory_mb, tier)
 }
 
 impl ReplayEngine {
@@ -280,24 +288,30 @@ impl ReplayEngine {
 
     /// Actualiza la duración del búfer en segundos y poda el búfer en RAM de forma inmediata.
     pub fn update_duration(&self, duration_secs: u32) {
-        let (max_mb, dur) = {
+        let (max_mb, dur, tier) = {
             let mut cfg = self.config.lock().unwrap();
             cfg.replay.duration_secs = duration_secs;
             let _ = cfg.save();
-            (cfg.replay.max_memory_mb, cfg.replay.duration_secs)
+            (
+                cfg.replay.max_memory_mb,
+                cfg.replay.duration_secs,
+                cfg.profile.quality_tier,
+            )
         };
-        Self::prune_ram_dir(&self.buffer_dir, dur, max_mb);
+        let eff_mb = effective_ram_buffer_max_mb(dur, max_mb, tier) as u32;
+        Self::prune_ram_dir(&self.buffer_dir, dur, eff_mb);
     }
 
     /// Actualiza el límite de memoria RAM máximo y poda si es necesario.
     pub fn update_max_memory(&self, max_memory_mb: u32) {
-        let dur = {
+        let (dur, tier) = {
             let mut cfg = self.config.lock().unwrap();
             cfg.replay.max_memory_mb = max_memory_mb;
             let _ = cfg.save();
-            cfg.replay.duration_secs
+            (cfg.replay.duration_secs, cfg.profile.quality_tier)
         };
-        Self::prune_ram_dir(&self.buffer_dir, dur, max_memory_mb);
+        let eff_mb = effective_ram_buffer_max_mb(dur, max_memory_mb, tier) as u32;
+        Self::prune_ram_dir(&self.buffer_dir, dur, eff_mb);
     }
 
     /// Poda los segmentos antiguos en RAM para respetar tanto el límite temporal como el de memoria.
@@ -890,11 +904,16 @@ impl ReplayEngine {
                         continue;
                     }
 
-                    let (dur_secs, max_mb) = {
+                    let (dur_secs, max_mb, tier) = {
                         let c = pruner_cfg.lock().unwrap();
-                        (c.replay.duration_secs, c.replay.max_memory_mb)
+                        (
+                            c.replay.duration_secs,
+                            c.replay.max_memory_mb,
+                            c.profile.quality_tier,
+                        )
                     };
-                    Self::prune_ram_dir(&pruner_buf, dur_secs, max_mb);
+                    let eff_mb = effective_ram_buffer_max_mb(dur_secs, max_mb, tier) as u32;
+                    Self::prune_ram_dir(&pruner_buf, dur_secs, eff_mb);
                 }
             })
             .ok();
@@ -2560,6 +2579,12 @@ impl ReplayEngine {
             0
         };
 
+        let effective_max_mb = effective_ram_buffer_max_mb(
+            config.replay.duration_secs,
+            config.replay.max_memory_mb,
+            config.profile.quality_tier,
+        ) as u32;
+
         EngineStatus {
             is_running,
             is_recording,
@@ -2567,7 +2592,7 @@ impl ReplayEngine {
             current_buffer_secs,
             recording_elapsed_secs,
             ram_usage_mb,
-            max_memory_mb: config.replay.max_memory_mb,
+            max_memory_mb: effective_max_mb,
             active_profile: config.profile.active_profile,
             output_dir: config.storage.output_dir,
         }
@@ -2604,6 +2629,12 @@ impl ReplayEngine {
             0
         };
 
+        let effective_max_mb = effective_ram_buffer_max_mb(
+            config.replay.duration_secs,
+            config.replay.max_memory_mb,
+            config.profile.quality_tier,
+        ) as u32;
+
         EngineStatus {
             is_running,
             is_recording,
@@ -2611,7 +2642,7 @@ impl ReplayEngine {
             current_buffer_secs,
             recording_elapsed_secs,
             ram_usage_mb,
-            max_memory_mb: config.replay.max_memory_mb,
+            max_memory_mb: effective_max_mb,
             active_profile: config.profile.active_profile,
             output_dir: config.storage.output_dir,
         }
@@ -3592,5 +3623,15 @@ mod tests {
         let mut invalid = vec![0u8; 200];
         invalid[0] = 0x47;
         assert_eq!(find_ts_sync(&invalid), None);
+    }
+
+    #[test]
+    fn test_effective_ram_buffer_max_mb_linux_parity() {
+        assert_eq!(effective_ram_buffer_max_mb(15, 500, QualityTier::Low), 500);
+        assert_eq!(effective_ram_buffer_max_mb(30, 150, QualityTier::Low), 360);
+        assert_eq!(effective_ram_buffer_max_mb(60, 150, QualityTier::Low), 720);
+        assert_eq!(effective_ram_buffer_max_mb(120, 150, QualityTier::Low), 1440);
+        assert_eq!(effective_ram_buffer_max_mb(30, 150, QualityTier::Medium), 480);
+        assert_eq!(effective_ram_buffer_max_mb(30, 150, QualityTier::High), 660);
     }
 }

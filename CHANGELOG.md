@@ -1,5 +1,10 @@
 # Historial de Cambios (Changelog) — sane-rec
 
+## v0.9.6 - 2026-12-25 — Hotfix: Autoescalado dinámico de RAM en Linux
+- **Autoescalado dinámico del búfer en RAM en Linux (`src/engine/mod.rs`):** El cálculo dinámico `effective_ram_buffer_max_mb` (`Low=12 MB/s`, `Medium=16 MB/s`, `High=22 MB/s`, nunca menor a `max_memory_mb`) ahora aplica de forma multiplataforma en Linux igual que en Windows, corrigiendo el truncamiento silencioso a ~`20 s` en grabaciones `60fps` VAAPI de `30 s` cuando la configuración tenía `max_memory_mb = 150`.
+- **Sincronización en poda y estado (`update_duration`, `update_max_memory`, hilo podador y `get_status`):** Tanto la poda en `/dev/shm` como el valor `max_memory_mb` reportado por IPC/UI ahora reflejan el techo efectivo real del búfer en Linux.
+- **Cobertura de tests:** Nuevo test unitario multiplataforma para `effective_ram_buffer_max_mb` en `15/30/60/120 s`.
+
 ## v0.9.5 - 2026-12-05 — Identidad Sane Material y Miniaturas Reales
 - **Nuevo tema principal `Sane Material` (Noche y Día) y preservación de `Pixel (OG)` (`ui/theme.slint`, `ui/views/settings.slint`, `ui/app_window.slint`):** Paleta propia extraída del personaje de `sane-rec` (uva profundo + marfil cálido + carbón *sumi* / papel *washi*), tipografía editorial `Fraunces`, bordes sutiles de `1px` y radios `18px`/`16px`. El tema anterior se conserva intacto como **`Pixel (OG)`** (Noche y Día).
 - **Nuevo `Inicio` con Escenario Protagonista y Dock Vivo (`ui/views/home.slint`):** El último clip real domina la vista (o portada serena con el personaje cuando está vacía), acompañado de controles táctiles de **Clips instantáneos** y **Grabar pantalla**, un **Dock vivo unificado** (Monitor + 30/60 FPS, Audio PC y Micrófono con medidores VU segmentados de 10 barras legibles de reojo) y la tira **Más recientes** adaptada tanto a monitores grandes (`16:9`/`16:10`, centrado `<= 1120px`) como a monitores verticales (`9:16`).
