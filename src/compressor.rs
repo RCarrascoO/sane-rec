@@ -54,8 +54,8 @@ pub fn get_discord_clip_path(original_path: &Path) -> PathBuf {
 pub fn calculate_compression_parameters(duration_secs: f64, target_mb: f64) -> (u32, u32, &'static str) {
     let duration = duration_secs.max(1.0);
 
-    // Margen de seguridad del 12% para el contenedor MP4/MKV, moov atom y headers de paquete (<target_mb estricto)
-    let total_bits_budget = target_mb * 8.0 * 1024.0 * 1024.0 * 0.88;
+    // Margen de seguridad del 7% para contenedor MP4/moov atom (base SI 1000 para alinear con -b:v k de FFmpeg).
+    let total_bits_budget = target_mb * 8.0 * 1024.0 * 1024.0 * 0.93;
     let total_bps = total_bits_budget / duration;
 
     // Asignación de tasa de audio según presupuesto total
@@ -67,9 +67,9 @@ pub fn calculate_compression_parameters(duration_secs: f64, target_mb: f64) -> (
         128
     };
 
-    let audio_bps = (audio_kbps as f64) * 1024.0;
+    let audio_bps = (audio_kbps as f64) * 1000.0;
     let video_bps = (total_bps - audio_bps).max(150_000.0);
-    let video_kbps = (video_bps / 1024.0).round() as u32;
+    let video_kbps = (video_bps / 1000.0).round() as u32;
 
     // Escala adaptativa inteligente garantizando siempre dimensiones pares para evitar errores en x264:
     let scale_filter = if video_kbps < 750 {
@@ -130,8 +130,8 @@ pub fn compress_to_target_size(
     let duration = get_video_duration_secs(input_path).unwrap_or(30.0);
     let (video_kbps, audio_kbps, scale_filter) = calculate_compression_parameters(duration, target_mb);
 
-    let maxrate = format!("{}k", ((video_kbps as f64) * 1.05).round() as u32);
-    let bufsize = format!("{}k", ((video_kbps as f64) * 1.5).round() as u32);
+    let maxrate = format!("{}k", ((video_kbps as f64) * 1.35).round() as u32);
+    let bufsize = format!("{}k", ((video_kbps as f64) * 2.5).round() as u32);
     let b_v = format!("{}k", video_kbps);
     let b_a = format!("{}k", audio_kbps);
 

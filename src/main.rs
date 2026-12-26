@@ -16,6 +16,9 @@ slint::include_modules!();
     about = "Material Design 3 Instant Replay & Screen Recorder for Linux with CPU-first architecture"
 )]
 pub struct Cli {
+    /// Inicia oculto en la bandeja del sistema (búfer apagado hasta activarlo)
+    #[arg(long)]
+    pub start_hidden: bool,
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
@@ -67,12 +70,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         None => {
-            // Si ya hay una GUI viva (p. ej. oculta en la bandeja), traerla de vuelta
-            if ipc::send_command_sync("show").is_ok_and(|r| r.is_ok()) {
-                return Ok(());
+            if cli.start_hidden {
+                if ipc::send_command_sync("status").is_ok() {
+                    return Ok(());
+                }
+                run_gui(true)?;
+            } else {
+                // Si ya hay una GUI viva (p. ej. oculta en la bandeja), traerla de vuelta
+                if ipc::send_command_sync("show").is_ok_and(|r| r.is_ok()) {
+                    return Ok(());
+                }
+                // Modo GUI interactivo con Slint
+                run_gui(false)?;
             }
-            // Modo GUI interactivo con Slint
-            run_gui()?;
         }
         Some(Commands::Daemon) => {
             // Daemon headless en segundo plano
@@ -342,6 +352,99 @@ fn run_daemon() -> Result<(), Box<dyn std::error::Error>> {
     })
 }
 
+fn build_ipc_clips_list(output_dir: &std::path::Path, limit: usize) -> Vec<serde_json::Value> {
+    let raw = sane_rec::get_recent_clips(output_dir);
+    let mut base_by_stem: std::collections::HashMap<String, (PathBuf, u64)> =
+        std::collections::HashMap::new();
+    let mut discord_by_base: std::collections::HashMap<String, (PathBuf, u64)> =
+        std::collections::HashMap::new();
+
+    struct Entry {
+        filename: String,
+        stem: String,
+        path: PathBuf,
+        size_bytes: u64,
+        modified_unix: u64,
+    }
+
+    let mut entries = Vec::with_capacity(raw.len());
+    for c in raw {
+        let Some(stem) = c.path.file_stem().and_then(|s| s.to_str()).map(String::from) else {
+            continue;
+        };
+        let meta = std::fs::metadata(&c.path).ok();
+        let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified_unix = c
+            .modified
+            .or_else(|| meta.and_then(|m| m.modified().ok()))
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if let Some(base_stem) = stem.strip_suffix("_discord") {
+            discord_by_base.insert(base_stem.to_string(), (c.path.clone(), size_bytes));
+        } else {
+            base_by_stem.insert(stem.clone(), (c.path.clone(), size_bytes));
+        }
+        entries.push(Entry {
+            filename: c.name,
+            stem,
+            path: c.path,
+            size_bytes,
+            modified_unix,
+        });
+    }
+
+    let mut items = Vec::with_capacity(entries.len());
+    for e in entries {
+        let is_discord = e.stem.ends_with("_discord");
+        let path_str = e.path.to_string_lossy().into_owned();
+        let (discord_path, discord_size_bytes, pair_path, pair_size_bytes) = if is_discord {
+            let base_stem = e.stem.strip_suffix("_discord").unwrap_or(&e.stem);
+            let orig = base_by_stem.get(base_stem);
+            (
+                Some(path_str.clone()),
+                Some(e.size_bytes),
+                orig.map(|(p, _)| p.to_string_lossy().into_owned()),
+                orig.map(|(_, sz)| *sz),
+            )
+        } else {
+            let twin = discord_by_base.get(&e.stem);
+            let twin_path = twin.map(|(p, _)| p.to_string_lossy().into_owned());
+            let twin_size = twin.map(|(_, sz)| *sz);
+            (twin_path.clone(), twin_size, twin_path, twin_size)
+        };
+        items.push((
+            e.modified_unix,
+            e.filename.clone(),
+            serde_json::json!({
+                "filename": e.filename,
+                "path": path_str,
+                "discord_path": discord_path,
+                "size_bytes": e.size_bytes,
+                "discord_size_bytes": discord_size_bytes,
+                "modified_unix": e.modified_unix,
+                "is_discord": is_discord,
+                "pair_path": pair_path,
+                "pair_size_bytes": pair_size_bytes,
+            }),
+        ));
+    }
+
+    items.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    items.into_iter().take(limit.clamp(1, 160)).map(|(_, _, v)| v).collect()
+}
+
+fn delete_clip_in_dir(output_dir: &std::path::Path, raw_path: &str) -> Result<(), String> {
+    let base_canon = std::fs::canonicalize(output_dir)
+        .map_err(|e| format!("Carpeta de clips no disponible: {e}"))?;
+    let target_canon = std::fs::canonicalize(raw_path.trim())
+        .map_err(|e| format!("Clip no encontrado: {e}"))?;
+    if !target_canon.starts_with(&base_canon) || !target_canon.is_file() {
+        return Err("Ruta de clip fuera de la carpeta de sane-rec".to_string());
+    }
+    sane_rec::delete_clip(&target_canon).map_err(|e| format!("No se pudo eliminar el clip: {e}"))
+}
+
 /// Procesa las acciones IPC recibidas y envía la respuesta adecuada.
 /// Retorna `true` si el comando solicitó detener el daemon.
 async fn dispatch_ipc_command(engine: &Arc<ReplayEngine>, cmd: ipc::IpcCommand) -> bool {
@@ -380,6 +483,30 @@ async fn dispatch_ipc_command(engine: &Arc<ReplayEngine>, cmd: ipc::IpcCommand) 
                 cmd.ok_with_data("Current status", val);
             } else {
                 cmd.error("Failed to serialize engine status");
+            }
+        }
+        action if action == "list_clips" || action.starts_with("list_clips:") => {
+            let limit = action
+                .strip_prefix("list_clips:")
+                .and_then(|s| s.trim().parse::<usize>().ok())
+                .unwrap_or(96)
+                .clamp(1, 160);
+            let output_dir = engine.config().storage.output_dir;
+            let clips = build_ipc_clips_list(&output_dir, limit);
+            cmd.ok_with_data(
+                "Clips listados",
+                serde_json::json!({
+                    "output_dir": output_dir.to_string_lossy(),
+                    "clips": clips,
+                }),
+            );
+        }
+        action if action.starts_with("delete_clip:") => {
+            let raw_path = action.trim_start_matches("delete_clip:");
+            let output_dir = engine.config().storage.output_dir;
+            match delete_clip_in_dir(&output_dir, raw_path) {
+                Ok(()) => cmd.ok("Clip eliminado"),
+                Err(e) => cmd.error(e),
             }
         }
         "record" | "record_toggle" => {
@@ -688,7 +815,7 @@ fn open_clip_external(target: &std::path::Path) {
 }
 
 /// Ejecuta la interfaz gráfica moderna Slint.
-fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
+fn run_gui(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
     #[allow(unused_mut)]
     let mut config = Config::load().unwrap_or_default();
     if let Some(codec) = default_codec_for_profile(&config.profile.active_profile) {
@@ -737,9 +864,25 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     apply_theme_to_ui(&ui, &config);
     ui.set_performance_mode(perf_mode);
     ui.global::<Theme>().set_performance_mode(perf_mode);
+    let tray_enabled = start_hidden || config.ui.minimize_to_tray;
+    let tray_active = Arc::new(std::sync::atomic::AtomicBool::new(tray_enabled));
+    let window_visible_flag = Arc::new(std::sync::atomic::AtomicBool::new(!start_hidden));
     ui.set_minimize_to_tray(config.ui.minimize_to_tray);
     let tray = SaneTray::new()?;
-    tray.set_tray_visible(config.ui.minimize_to_tray);
+    tray.set_tray_visible(tray_enabled);
+    {
+        let tray_active_close = tray_active.clone();
+        let window_vis_close = window_visible_flag.clone();
+        ui.window().on_close_requested(move || {
+            window_vis_close.store(false, std::sync::atomic::Ordering::Relaxed);
+            if tray_active_close.load(std::sync::atomic::Ordering::SeqCst) {
+                slint::CloseRequestResponse::HideWindow
+            } else {
+                let _ = slint::quit_event_loop();
+                slint::CloseRequestResponse::HideWindow
+            }
+        });
+    }
     ui.set_watermark_mode(config.video.watermark_mode.clone().into());
     ui.set_crash_log_path(
         sane_rec::crash_handler::get_crash_log_path()
@@ -909,6 +1052,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(ui) = ui_weak_clone.upgrade() {
                                     let _ = ui.show();
+                                    ui.window().request_redraw();
                                 }
                             });
                             continue;
@@ -958,7 +1102,14 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                             continue;
                         }
 
-                        dispatch_ipc_command(&engine_for_ipc, cmd).await;
+                        let should_exit = dispatch_ipc_command(&engine_for_ipc, cmd).await;
+                        if should_exit {
+                            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                            let _ = slint::invoke_from_event_loop(|| {
+                                let _ = slint::quit_event_loop();
+                            });
+                            break;
+                        }
 
                         let status = engine_for_ipc.get_status();
                         let out_dir = engine_for_ipc.config().storage.output_dir;
@@ -967,7 +1118,9 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                             if let Some(ui) = ui_weak_clone.upgrade() {
                                 ui.set_is_running(status.is_running);
                                 ui.set_is_recording(status.is_recording);
-                                if action == "save" {
+                                if action.starts_with("delete_clip:") {
+                                    update_gallery_model(&ui, &out_dir);
+                                } else if action == "save" {
                                     if was_running {
                                         update_gallery_model(&ui, &out_dir);
                                         show_toast(&ui, "save", "Replay guardado mediante atajo global");
@@ -1074,7 +1227,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             if replay_toggling_for_toggle.swap(true, std::sync::atomic::Ordering::SeqCst) {
                 return;
             }
-            let target_state = ui_weak.upgrade().map(|u| u.get_is_running()).unwrap_or(false);
+            let current_running = ui_weak.upgrade().map(|u| u.get_is_running()).unwrap_or(false);
             let is_daemon = daemon_flag.load(std::sync::atomic::Ordering::SeqCst);
             let ui_weak = ui_weak.clone();
             let engine_for_task = engine_clone.clone();
@@ -1087,10 +1240,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             let replay_toggling = replay_toggling_for_toggle.clone();
             std::thread::spawn(move || {
                 let result = if is_daemon {
-                    ipc::send_command_sync(if target_state { "start_replay" } else { "stop_replay" })
+                    let action = if current_running { "stop_replay" } else { "start_replay" };
+                    ipc::send_command_sync(action)
                         .map_err(|e| e.to_string())
                         .and_then(|resp| if resp.is_ok() {
-                            Ok(resp.message.map_or(false, |m| m.contains("iniciado")))
+                            Ok(!current_running)
                         } else {
                             Err(resp.message.unwrap_or_else(|| "Error en búfer".to_string()))
                         })
@@ -2825,8 +2979,10 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     {
         let ui_weak = ui.as_weak();
         let tray_weak = tray.as_weak();
+        let tray_active_cb = tray_active.clone();
         let engine_clone = local_engine.clone();
         ui.on_toggle_minimize_to_tray(move |enabled| {
+            tray_active_cb.store(enabled, std::sync::atomic::Ordering::SeqCst);
             if let Some(ref eng) = engine_clone {
                 let mut cfg = eng.config();
                 cfg.ui.minimize_to_tray = enabled;
@@ -2855,6 +3011,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         tray.on_open_window(move || {
             if let Some(ui) = ui_weak_tray.upgrade() {
                 let _ = ui.show();
+                ui.window().request_redraw();
             }
         });
         tray.on_save_clip(|| {
@@ -2864,7 +3021,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         });
         tray.on_toggle_replay(|| {
             std::thread::spawn(|| {
-                let _ = ipc::send_command_sync("toggle");
+                let _ = ipc::send_command_sync("toggle_replay");
             });
         });
         tray.on_toggle_recording(|| {
@@ -2880,6 +3037,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     {
         let ui_weak = ui.as_weak();
         let engine_clone = local_engine.clone();
+        let daemon_flag = daemon_running_flag.clone();
         ui.on_select_watermark_mode(move |mode| {
             let mode_str = match mode.as_str() {
                 "discord" => "discord",
@@ -2895,6 +3053,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 cfg.video.watermark_mode = mode_str.to_string();
                 let _ = cfg.save();
             }
+            notify_daemon_reload_async(&daemon_flag);
 
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_watermark_mode(mode_str.into());
@@ -3021,7 +3180,11 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     let audio_monitor = if perf_mode {
         None
     } else {
-        Some(std::sync::Arc::new(sane_rec::AudioPeakMonitor::new(None, None)))
+        let mon = std::sync::Arc::new(sane_rec::AudioPeakMonitor::new(None, None));
+        if start_hidden {
+            mon.set_paused(true);
+        }
+        Some(mon)
     };
 
     // Temporizador Slint para actualizar métricas en vivo y medidores VU.
@@ -3033,11 +3196,12 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let epoch_counter = status_epoch.clone();
         let engine = local_engine.clone();
         let daemon_flag = daemon_running_flag.clone();
+        let vis_flag = window_visible_flag.clone();
         let status_thread_interval_ms = if perf_mode { 1000 } else { 500 };
         std::thread::spawn(move || loop {
             let epoch = epoch_counter.load(std::sync::atomic::Ordering::SeqCst);
             let is_daemon = daemon_flag.load(std::sync::atomic::Ordering::SeqCst);
-            let status = if daemon_flag.load(std::sync::atomic::Ordering::SeqCst) {
+            let status = if is_daemon {
                 ipc::send_command_sync("status")
                     .ok()
                     .and_then(|resp| resp.data)
@@ -3045,6 +3209,9 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 engine.as_ref().map(|eng| eng.get_status())
             };
+            let idle_hidden = !is_daemon
+                && !vis_flag.load(std::sync::atomic::Ordering::Relaxed)
+                && status.as_ref().is_some_and(|s| !s.is_running && !s.is_recording);
             if !replay_toggling.load(std::sync::atomic::Ordering::SeqCst) {
                 if let Ok(mut current) = snapshot.lock() {
                     if is_daemon && status.is_none() {
@@ -3054,7 +3221,8 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(status_thread_interval_ms));
+            let sleep_ms = if idle_hidden { 1500 } else { status_thread_interval_ms };
+            std::thread::sleep(std::time::Duration::from_millis(sleep_ms));
         });
     }
 
@@ -3083,6 +3251,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         let timer_interval_ms = if perf_mode { 1000 } else { 66 };
         let status_tick_mod = if perf_mode { 1 } else { 8 };
         let tray_weak_timer = tray.as_weak();
+        let vis_flag_timer = window_visible_flag.clone();
         let mut last_window_active: Option<bool> = None;
         timer.start(
             slint::TimerMode::Repeated,
@@ -3093,6 +3262,7 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 let window_visible = ui.window().is_visible();
                 let window_active = window_visible && !ui.window().is_minimized();
+                vis_flag_timer.store(window_active, std::sync::atomic::Ordering::Relaxed);
                 if last_window_active != Some(window_active) {
                     last_window_active = Some(window_active);
                     if let Some(ref audio_mon) = audio_mon_clone {
@@ -3211,7 +3381,10 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
         timer
     };
 
-    ui.run()?;
+    if !start_hidden {
+        ui.show()?;
+    }
+    slint::run_event_loop_until_quit()?;
     drop(tray);
     clip_player.stop();
     // Cierre limpio del motor local (nunca tocar módulos de un daemon externo)
@@ -3223,6 +3396,10 @@ fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
             if eng.is_running() {
                 let _ = eng.stop_replay();
             }
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = std::fs::remove_file(ipc::socket_path());
         }
     }
     Ok(())
@@ -3956,6 +4133,12 @@ mod tests {
         // Por defecto: sin argumentos
         let cli_default = Cli::try_parse_from(["sane-rec"]).unwrap();
         assert_eq!(cli_default.command, None);
+        assert!(!cli_default.start_hidden);
+
+        // Arranque oculto en bandeja
+        let cli_hidden = Cli::try_parse_from(["sane-rec", "--start-hidden"]).unwrap();
+        assert_eq!(cli_hidden.command, None);
+        assert!(cli_hidden.start_hidden);
 
         // Subcomando daemon
         let cli_daemon = Cli::try_parse_from(["sane-rec", "daemon"]).unwrap();
@@ -3999,6 +4182,39 @@ mod tests {
         // Subcomando stop
         let cli_stop = Cli::try_parse_from(["sane-rec", "stop"]).unwrap();
         assert_eq!(cli_stop.command, Some(Commands::Stop));
+    }
+
+    #[test]
+    fn test_ipc_list_clips_pairs_and_delete_blocks_traversal() {
+        let base = std::env::temp_dir().join(format!("sane_rec_ipc_clips_{}", std::process::id()));
+        let outside = std::env::temp_dir().join(format!("sane_rec_outside_{}.mp4", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let orig = base.join("Replay_1.mp4");
+        let disc = base.join("Replay_1_discord.mp4");
+        std::fs::write(&orig, vec![0u8; 4096]).unwrap();
+        std::fs::write(&disc, vec![0u8; 1024]).unwrap();
+        std::fs::write(&outside, vec![0u8; 512]).unwrap();
+
+        let list = build_ipc_clips_list(&base, 10);
+        assert_eq!(list.len(), 2);
+        let orig_item = list.iter().find(|v| v["filename"] == "Replay_1.mp4").unwrap();
+        assert_eq!(orig_item["is_discord"], false);
+        assert_eq!(orig_item["discord_path"], disc.to_string_lossy().as_ref());
+        assert_eq!(orig_item["pair_size_bytes"], 1024);
+
+        let disc_item = list.iter().find(|v| v["filename"] == "Replay_1_discord.mp4").unwrap();
+        assert_eq!(disc_item["is_discord"], true);
+        assert_eq!(disc_item["pair_path"], orig.to_string_lossy().as_ref());
+        assert_eq!(disc_item["pair_size_bytes"], 4096);
+
+        assert!(delete_clip_in_dir(&base, &outside.to_string_lossy()).is_err());
+        assert!(outside.exists());
+        assert!(delete_clip_in_dir(&base, &disc.to_string_lossy()).is_ok());
+        assert!(!disc.exists());
+
+        let _ = std::fs::remove_file(&outside);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
