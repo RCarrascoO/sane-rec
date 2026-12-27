@@ -755,6 +755,52 @@ async fn dispatch_ipc_command(engine: &Arc<ReplayEngine>, cmd: ipc::IpcCommand) 
                 Err(_) => cmd.error("Volumen del micrófono inválido"),
             }
         }
+        action if action.starts_with("set_capture_desktop:") => {
+            let val_str = action.trim_start_matches("set_capture_desktop:").trim();
+            let enabled = match val_str.to_lowercase().as_str() {
+                "true" | "1" | "on" => true,
+                "false" | "0" | "off" => false,
+                _ => {
+                    cmd.error("Valor inválido para capture_desktop");
+                    return should_exit;
+                }
+            };
+            let was_running = engine.is_running();
+            let mut cfg = engine.config();
+            let prev = cfg.audio.capture_desktop;
+            let changed = prev != enabled;
+            cfg.audio.capture_desktop = enabled;
+            let _ = cfg.save();
+            engine.update_config(cfg);
+            if was_running && changed {
+                let _ = engine.stop_replay();
+                let _ = engine.start_replay();
+            }
+            cmd.ok(format!("Capture desktop actualizado a {}", enabled));
+        }
+        action if action.starts_with("set_capture_mic:") => {
+            let val_str = action.trim_start_matches("set_capture_mic:").trim();
+            let enabled = match val_str.to_lowercase().as_str() {
+                "true" | "1" | "on" => true,
+                "false" | "0" | "off" => false,
+                _ => {
+                    cmd.error("Valor inválido para capture_mic");
+                    return should_exit;
+                }
+            };
+            let was_running = engine.is_running();
+            let mut cfg = engine.config();
+            let prev = cfg.audio.capture_mic;
+            let changed = prev != enabled;
+            cfg.audio.capture_mic = enabled;
+            let _ = cfg.save();
+            engine.update_config(cfg);
+            if was_running && changed {
+                let _ = engine.stop_replay();
+                let _ = engine.start_replay();
+            }
+            cmd.ok(format!("Capture mic actualizado a {}", enabled));
+        }
         other => {
             cmd.error(format!("Acción desconocida: {}", other));
         }

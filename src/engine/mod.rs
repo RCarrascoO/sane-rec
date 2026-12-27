@@ -37,6 +37,10 @@ fn default_discord_target_mb() -> u32 {
     20
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// Estado actual del motor de grabación y repetición instantánea.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EngineStatus {
@@ -49,6 +53,8 @@ pub struct EngineStatus {
     pub max_memory_mb: u32,
     pub active_profile: String,
     pub output_dir: PathBuf,
+    #[serde(default = "default_true")]
+    pub capture_desktop: bool,
     #[serde(default)]
     pub capture_mic: bool,
     #[serde(default = "default_discord_target_mb")]
@@ -2603,6 +2609,7 @@ impl ReplayEngine {
             max_memory_mb: effective_max_mb,
             active_profile: config.profile.active_profile,
             output_dir: config.storage.output_dir,
+            capture_desktop: config.audio.capture_desktop,
             capture_mic: config.audio.capture_mic,
             discord_target_mb: config.storage.discord_target_mb,
         }
@@ -2655,6 +2662,7 @@ impl ReplayEngine {
             max_memory_mb: effective_max_mb,
             active_profile: config.profile.active_profile,
             output_dir: config.storage.output_dir,
+            capture_desktop: config.audio.capture_desktop,
             capture_mic: config.audio.capture_mic,
             discord_target_mb: config.storage.discord_target_mb,
         }
@@ -2886,6 +2894,7 @@ mod tests {
             max_memory_mb: 150,
             active_profile: "sane-safe".to_string(),
             output_dir: std::env::temp_dir().join("sane-rec-test-replays"),
+            capture_desktop: true,
             capture_mic: true,
             discord_target_mb: 25,
         };
